@@ -1,0 +1,392 @@
+#include <ntddk.h>
+#include <intrin.h>
+
+#include "HyperG_X86Structs.hpp"
+#include "HyperG_x86MSRs.hpp"
+#include "HyperG_Vmm.hpp"
+#include "HyperG_VTX.hpp"
+#include "HyperG_Log.hpp"
+#include "HyperG_AsmDecls.hpp"
+#include "HyperG_Intrin.hpp"
+#include "HyperG_Segmentation.hpp"
+#include "HyperG_Utils.hpp"
+
+#pragma warning(disable:4996)
+
+constexpr PHYSICAL_ADDRESS MaxPhysicalAddress = { ~0ULL };
+constexpr u64 VmmStackSize = 0x6000;
+
+VOID
+InitVCPU(PVCPU Vcpu)
+{
+	IA32_VMX_BASIC vmx_basic = { ReadMsr(MSR::Ia32VmxBasic)};
+
+	auto vmcs =
+		MmAllocateContiguousMemory(vmx_basic.RegionSize, MaxPhysicalAddress);
+
+	if (!vmcs)
+	{
+		Log("Failed to allocate VMCS.\n");
+		return;
+	}
+
+	auto vmxon =
+		MmAllocateContiguousMemory(vmx_basic.RegionSize, MaxPhysicalAddress);
+
+	if (!vmxon)
+	{
+		Log("Failed to allocate VMXON Region.\n");
+		return;
+	}
+
+	RtlSecureZeroMemory(vmcs, vmx_basic.RegionSize);
+	RtlSecureZeroMemory(vmxon, vmx_basic.RegionSize);
+	
+	((PVM_HEADER)vmcs)->Bits.RevisionId = vmx_basic.RevisionId;
+	((PVM_HEADER)vmxon)->Bits.RevisionId = vmx_basic.RevisionId;
+
+	Vcpu->Vmcs.Virtual = reinterpret_cast<usize>(vmcs);
+	Vcpu->Vmcs.Physical = MmGetPhysicalAddress(vmcs).QuadPart;
+
+	Vcpu->Vmxon.Virtual = reinterpret_cast<usize>(vmxon);
+	Vcpu->Vmxon.Physical = MmGetPhysicalAddress(vmxon).QuadPart;
+
+	auto cr0_en_mask = ReadMsr(MSR::Ia32VmxCr0Fixed0);
+	auto cr4_en_mask = ReadMsr(MSR::Ia32VmxCr4Fixed0);
+	auto cr0_ds_mask = ReadMsr(MSR::Ia32VmxCr0Fixed1);
+	auto cr4_ds_mask = ReadMsr(MSR::Ia32VmxCr4Fixed1);
+
+	CR0 cr0 { ReadCr0() };
+	CR4 cr4 { ReadCr4() };
+
+	cr0.Value = (cr0.Value | cr0_en_mask) & cr0_ds_mask;
+	cr4.Value = (cr4.Value | cr4_en_mask) & cr4_ds_mask;
+	cr4.VMXE = 1;
+
+	WriteCr0(cr0.Value);
+	WriteCr4(cr4.Value);
+
+	IA32_FEATURE_CONTROL feature_control { ReadMsr(MSR::Ia32FeatureControl) };
+		
+	if (!feature_control.Lock)
+	{
+		feature_control.Lock = 1;
+		feature_control.VmxOutsideSmx = 1;
+		WriteMsr(MSR::Ia32FeatureControl, feature_control.Value);
+	}
+}
+
+NTSTATUS StartVm(PVOID Context)
+{
+	auto ok = AsmInitializeVm(VmInit, Context);
+	
+	if (!ok) 
+	{
+		return STATUS_UNSUCCESSFUL;
+	}
+
+	return STATUS_SUCCESS;
+}
+
+NTSTATUS StopVm(PVOID Context)
+{
+	AsmVmCall(static_cast<u32>(HypercallNumber::TerminateVmm), nullptr);
+	return STATUS_SUCCESS;
+}
+
+VOID 
+VmInit(usize GuestRip, usize GuestRsp)
+{
+	PVCPU Vcpu = reinterpret_cast<PVCPU>(ExAllocatePool(NonPagedPool, sizeof(VCPU)));
+
+	if (!Vcpu)
+	{
+		Log("Failed to allocate VCPU, short on non-paged pool memory.\n");
+		return;
+	}
+	
+	InitVCPU(Vcpu);
+
+	if (VmxOn(Vcpu->Vmxon.Physical) != 0)
+	{
+		Log("VMXON Failed.\n");
+		return;
+	}
+
+	if (VmClear(Vcpu->Vmcs.Physical) != 0)
+	{
+		Log("VMCLEAR Failed.\n");
+		return;
+	}
+
+	if (VmPtrld(Vcpu->Vmcs.Physical) != 0)
+	{
+		Log("VMPTRLD Failed.\n");
+		return;
+	}
+
+	Log("Entered VMX Operation.\n");
+
+	auto cs = GetSegmentDescriptor(AsmReadCS());
+	auto ss = GetSegmentDescriptor(AsmReadSS());
+	auto ds = GetSegmentDescriptor(AsmReadDS());
+	auto es = GetSegmentDescriptor(AsmReadES());
+	auto fs = GetSegmentDescriptor(AsmReadFS());
+	auto gs = GetSegmentDescriptor(AsmReadGS());
+	auto tr = GetSegmentDescriptor(AsmReadTR());
+	auto ldt = GetSegmentDescriptor(AsmReadLDTR());
+
+	auto gdtr = GetGdtr();
+
+	DESCRIPTOR_TABLE_REGISTER idtr = {};
+	__sidt(&idtr);
+
+	/// Guest-state Area
+	{
+		VmWrite(VmcsField::GuestCr0, ReadCr0());
+		VmWrite(VmcsField::GuestCr3, ReadCr3());
+		VmWrite(VmcsField::GuestCr4, ReadCr4());
+
+		VmWrite(VmcsField::GuestDr7, __readdr(7));
+
+		VmWrite(VmcsField::GuestRsp, GuestRsp);
+		VmWrite(VmcsField::GuestRip, GuestRip);
+		VmWrite(VmcsField::GuestRflags, ReadRflags());
+
+		VmWrite(VmcsField::GuestCsSelector, cs.Selector);
+		VmWrite(VmcsField::GuestCsBase, cs.BaseAddress);
+		VmWrite(VmcsField::GuestCsLimit, cs.Limit);
+		VmWrite(VmcsField::GuestCsArBytes, cs.AccessRights.Value);
+
+		VmWrite(VmcsField::GuestSsSelector, ss.Selector);
+		VmWrite(VmcsField::GuestSsBase, ss.BaseAddress);
+		VmWrite(VmcsField::GuestSsLimit, ss.Limit);
+		VmWrite(VmcsField::GuestSsArBytes, ss.AccessRights.Value);
+
+		VmWrite(VmcsField::GuestDsSelector, ds.Selector);
+		VmWrite(VmcsField::GuestDsBase, ds.BaseAddress);
+		VmWrite(VmcsField::GuestDsLimit, ds.Limit);
+		VmWrite(VmcsField::GuestDsArBytes, ds.AccessRights.Value);
+
+		VmWrite(VmcsField::GuestEsSelector, es.Selector);
+		VmWrite(VmcsField::GuestEsBase, es.BaseAddress);
+		VmWrite(VmcsField::GuestEsLimit, es.Limit);
+		VmWrite(VmcsField::GuestEsArBytes, es.AccessRights.Value);
+
+		VmWrite(VmcsField::GuestFsSelector, fs.Selector);
+		VmWrite(VmcsField::GuestFsBase, ReadMsr(MSR::Ia32FsBase));
+		VmWrite(VmcsField::GuestFsLimit, fs.Limit);
+		VmWrite(VmcsField::GuestFsArBytes, fs.AccessRights.Value);
+
+		VmWrite(VmcsField::GuestGsSelector, gs.Selector);
+		VmWrite(VmcsField::GuestGsBase, ReadMsr(MSR::Ia32GsBase));
+		VmWrite(VmcsField::GuestGsLimit, gs.Limit);
+		VmWrite(VmcsField::GuestGsArBytes, gs.AccessRights.Value);
+
+		VmWrite(VmcsField::GuestLdtrSelector, ldt.Selector);
+		VmWrite(VmcsField::GuestLdtrBase, ldt.BaseAddress);
+		VmWrite(VmcsField::GuestLdtrLimit, ldt.Limit);
+		VmWrite(VmcsField::GuestLdtrArBytes, ldt.AccessRights.Value);
+
+		VmWrite(VmcsField::GuestTrSelector, tr.Selector);
+		VmWrite(VmcsField::GuestTrBase, tr.BaseAddress);
+		VmWrite(VmcsField::GuestTrLimit, tr.Limit);
+		VmWrite(VmcsField::GuestTrArBytes, tr.AccessRights.Value);
+
+		VmWrite(VmcsField::GuestGdtrBase, gdtr.Base);
+		VmWrite(VmcsField::GuestGdtrLimit, gdtr.Limit);
+		VmWrite(VmcsField::GuestIdtrBase, idtr.Base);
+		VmWrite(VmcsField::GuestIdtrLimit, idtr.Limit);
+
+		VmWrite(VmcsField::GuestIa32Debugctl, ReadMsr(MSR::Ia32Debugctl));
+		VmWrite(VmcsField::GuestSysenterCs, ReadMsr(MSR::Ia32SysenterCs));
+		VmWrite(VmcsField::GuestSysenterEsp, ReadMsr(MSR::Ia32SysenterEsp));
+		VmWrite(VmcsField::GuestSysenterEip, ReadMsr(MSR::Ia32SysenterEip));
+		VmWrite(VmcsField::VmcsLinkPointer, ~0ULL);
+	}
+
+	// Host-state Area
+	{
+		VmWrite(VmcsField::HostCr0, ReadCr0());
+		VmWrite(VmcsField::HostCr3, ReadCr3());
+		VmWrite(VmcsField::HostCr4, ReadCr4());
+
+		auto vmm_stack = MmAllocateContiguousMemory(VmmStackSize, MaxPhysicalAddress);
+		auto vmm_stack_base = reinterpret_cast<usize>(vmm_stack) + VmmStackSize;
+		RtlSecureZeroMemory(vmm_stack, VmmStackSize);
+		
+		auto pvcpu =
+			reinterpret_cast<PVCPU*>(
+				reinterpret_cast<usize>(vmm_stack_base) - sizeof(usize)
+				);
+
+		*pvcpu = Vcpu;
+
+		auto vmm_rsp_initial = ALIGN_DOWN_BY(vmm_stack_base - sizeof(usize), 16);
+
+		Log("HostRsp -> %llx\n", vmm_rsp_initial);
+		Log("VCPU Pointer -> %llx\n", pvcpu);
+
+		VmWrite(VmcsField::HostRsp, vmm_rsp_initial);
+		VmWrite(VmcsField::HostRip, (usize)AsmVmmEntryPoint);
+
+		VmWrite(VmcsField::HostCsSelector, cs.Selector & 0xF8);
+		VmWrite(VmcsField::HostSsSelector, ss.Selector & 0xF8);
+		VmWrite(VmcsField::HostDsSelector, ds.Selector & 0xF8);
+		VmWrite(VmcsField::HostEsSelector, es.Selector & 0xF8);
+		VmWrite(VmcsField::HostFsSelector, fs.Selector & 0xF8);
+		VmWrite(VmcsField::HostGsSelector, gs.Selector & 0xF8);
+		VmWrite(VmcsField::HostTrSelector, tr.Selector & 0xF8);
+
+		VmWrite(VmcsField::HostFsBase, ReadMsr(MSR::Ia32FsBase));
+		VmWrite(VmcsField::HostGsBase, ReadMsr(MSR::Ia32GsBase));
+		VmWrite(VmcsField::HostTrBase, tr.BaseAddress);
+		VmWrite(VmcsField::HostGdtrBase, gdtr.Base);
+		VmWrite(VmcsField::HostIdtrBase, idtr.Base);
+
+		VmWrite(VmcsField::HostIa32SysenterCs, ReadMsr(MSR::Ia32SysenterCs));
+		VmWrite(VmcsField::HostIa32SysenterEsp, ReadMsr(MSR::Ia32SysenterEsp));
+		VmWrite(VmcsField::HostIa32SysenterEip, ReadMsr(MSR::Ia32SysenterEip));
+	}
+
+	// VMX Controls
+	{
+		auto AdjustControls = [](MSR Msr, u32 Value) -> u32 {
+			auto msr_value = ReadMsr(Msr);
+			Value &= (msr_value >> 32);
+			Value |= (msr_value & 0xff'ff'ff'ff);
+			return Value;
+		};
+
+		VMX_PRIMARY_CONTROLS vmx_primary_controls = {};
+		vmx_primary_controls.UseMsrBitmaps = true;
+		vmx_primary_controls.ActivateSecondaryControls = true;
+		VmWrite(VmcsField::CpuBasedVmExecControl,
+			AdjustControls(MSR::Ia32VmxTrueProcBasedCtls, vmx_primary_controls.Value));
+
+		VMX_SECONDARY_CONTROLS vmx_secondary_controls = {};
+		vmx_secondary_controls.EnableXSAVES = true;
+		vmx_secondary_controls.EnableInvpcid = true;
+		vmx_secondary_controls.EnableRdtscp = true;
+		VmWrite(VmcsField::SecondaryVmExecControl,
+			AdjustControls(MSR::Ia32VmxProcBasedCtls2, vmx_secondary_controls.Value));
+
+		VMX_PIN_CONTROLS vmx_pin_controls = {};
+		VmWrite(VmcsField::PinBasedVmExecControl,
+			AdjustControls(MSR::Ia32VmxTruePinbasedCtls, vmx_pin_controls.Value));
+
+		VMX_ENTRY_CONTROLS vmx_entry_controls = {};
+		vmx_entry_controls.Ia32eModeGuest = true;
+		VmWrite(VmcsField::VmEntryControls,
+			AdjustControls(MSR::Ia32VmxTrueEntryCtls, vmx_entry_controls.Value));
+
+		VMX_EXIT_CONTROLS vmx_exit_controls = {};
+		vmx_exit_controls.HostAddressSpaceSize = true;
+		VmWrite(VmcsField::VmExitControls,
+			AdjustControls(MSR::Ia32VmxTrueExitCtls, vmx_exit_controls.Value));
+	}
+
+	auto msr_bitmap = MmAllocateContiguousMemory(PAGE_SIZE, MaxPhysicalAddress);
+	auto msr_bitmap_physc = MmGetPhysicalAddress(msr_bitmap).QuadPart;
+	RtlSecureZeroMemory(msr_bitmap, PAGE_SIZE);
+	VmWrite(VmcsField::MsrBitmap, msr_bitmap_physc);
+
+	VmLaunch();
+}
+
+bool VmExitHandler(PVOID InitialRsp)
+{
+	auto vm_exit_reason = static_cast<VmxExitReason>(VmRead(VmcsField::VmExitReason));
+	auto vm_exit_instr = VmRead(VmcsField::GuestRip);
+	auto vm_exit_instr_len = VmRead(VmcsField::VmExitInstructionLen);
+
+	Log("VM Exit Reason -> %llx\n", vm_exit_reason);
+	Log("Instruction that caused Exit -> %llx\n", vm_exit_instr);
+
+	GUEST_CONTEXT guest_context = {
+		reinterpret_cast<PGUEST_GP_REGISTER_CONTEXT>(InitialRsp),
+		{ VmRead(VmcsField::GuestRflags) },
+	};
+
+	switch (vm_exit_reason)
+	{
+		case VmxExitReason::Cpuid:
+		{
+			s32 cpu_info[4];
+			__cpuidex(cpu_info, guest_context.GpRegisters->Rax, guest_context.GpRegisters->Rcx);
+			guest_context.GpRegisters->Rax = cpu_info[0];
+			guest_context.GpRegisters->Rbx = cpu_info[1];
+			guest_context.GpRegisters->Rcx = cpu_info[2];
+			guest_context.GpRegisters->Rdx = cpu_info[3];
+		} break;
+
+		case VmxExitReason::Invd:
+		{
+			__wbinvd();
+		} break;
+
+		case VmxExitReason::Xsetbv:
+		{
+			_xsetbv(
+				guest_context.GpRegisters->Rcx,
+				guest_context.GpRegisters->Rdx << 32 | guest_context.GpRegisters->Rax
+			);
+		} break;
+
+		case VmxExitReason::Vmcall:
+		{
+			auto hypercall_number = static_cast<HypercallNumber>(guest_context.GpRegisters->Rcx);
+			
+			switch (hypercall_number)
+			{
+			case HypercallNumber::TerminateVmm:
+			{
+				auto gdt_base = VmRead(VmcsField::GuestGdtrBase);
+				auto gdt_limit = VmRead(VmcsField::GuestGdtrLimit);
+
+				auto idt_base = VmRead(VmcsField::GuestIdtrBase);
+				auto idt_limit = VmRead(VmcsField::GuestIdtrLimit);
+
+				DESCRIPTOR_TABLE_REGISTER gdtr { gdt_limit, gdt_base };
+				DESCRIPTOR_TABLE_REGISTER idtr { idt_limit, idt_base };
+
+				AsmWriteGDTR(&gdtr);
+				AsmWriteIDTR(&idtr);
+
+				guest_context.Rflags.CF = 0;
+				guest_context.Rflags.PF = 0;
+				guest_context.Rflags.AF = 0;
+				guest_context.Rflags.ZF = 0;
+				guest_context.Rflags.SF = 0;
+				guest_context.Rflags.OF = 0;
+				guest_context.Rflags.CF = 0;
+
+				guest_context.GpRegisters->Rax = guest_context.Rflags.Value;
+				guest_context.GpRegisters->Rcx = vm_exit_instr + vm_exit_instr_len;
+				guest_context.GpRegisters->Rdx = VmRead(VmcsField::GuestRsp);
+
+				auto vmm_stack_base = reinterpret_cast<usize>(InitialRsp) + sizeof(GUEST_GP_REGISTER_CONTEXT);
+				auto pvcpu = reinterpret_cast<PVCPU*>(vmm_stack_base + 8);
+
+				Log("HostRsp -> %llx\n", vmm_stack_base);
+				Log("VCPU Pointer -> %p\n", pvcpu);
+
+				ExFreePool(*pvcpu);
+
+				return false;
+			} break;
+			}
+
+		} break;
+
+		default:
+		{
+			Log("Unhandled VM Exit.");
+			BREAK();
+		};
+	}
+
+	VmWrite(VmcsField::GuestRip, vm_exit_instr + vm_exit_instr_len);
+
+	return true;
+}

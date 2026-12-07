@@ -1,0 +1,608 @@
+#pragma once
+
+#include "HyperG_Types.hpp"
+
+#pragma warning(disable : 4201)
+
+typedef struct _VM_HEADER
+{
+	union
+	{
+		u32 Value;
+
+		struct
+		{
+			u32 RevisionId : 31;
+			u32 ShadowVmcsIndicator : 1;
+		} Bits;
+	};
+} VM_HEADER, * PVM_HEADER;
+
+typedef struct _VMCS
+{
+	VM_HEADER Header;
+	u32 AbortIndicator;
+	u8 Data[0x1000 - sizeof(Header) - sizeof(AbortIndicator)];
+}VMCS, * PVMCS;
+
+typedef struct _VMXON_REGION
+{
+	VM_HEADER Header;
+	u32 Reserved0;
+	u8 Data[0x1000 - sizeof(Header)];
+}VMXON_REGION, * PVMXON_REGION;
+
+typedef union _IA32_VMX_BASIC
+{
+	u64 Value;
+	struct
+	{
+		u64 RevisionId : 31;
+		u64 MustBeZero : 1; 
+		u64 RegionSize : 13;  
+		u64 Reserved1 : 3; 
+		u64 PhysAddrWidth32 : 1;  
+		u64 DualMonitorSmm : 1;
+		u64 MemoryType : 4; 
+		u64 InsOutsInfo : 1;  
+		u64 TrueControls : 1;  
+		u64 HwExceptionNoErr : 1;  
+		u64 Reserved2 : 7;
+	};
+} IA32_VMX_BASIC, * PIA32_VMX_BASIC;
+
+typedef union _VMX_PRIMARY_CONTROLS
+{
+	u64 Value;
+
+	struct
+	{
+		u64 Reserved0 : 2;
+		u64 InterruptWindowExiting : 1;
+		u64 UseTscOffsetting : 1;
+		u64 Reserved1 : 3;
+		u64 HltExiting : 1;
+		u64 Reserved2 : 1;
+		u64 InvlpgExiting : 1;
+		u64 MwaitExiting : 1;
+		u64 RdpmcExiting : 1;
+		u64 RdtscExiting : 1;
+		u64 Reserved3 : 2;
+		u64 Cr3LoadExiting : 1;
+		u64 Cr3StoreExiting : 1;
+		u64 Reserved4 : 2;
+		u64 Cr8LoadExiting : 1;
+		u64 Cr8StoreExiting : 1;
+		u64 UseTprShadow : 1;
+		u64 NmiWindowExiting : 1;
+		u64 MovDrExiting : 1;
+		u64 UnconditionalIoExiting : 1;
+		u64 UseIoBitmaps : 1;
+		u64 Reserved5 : 1;
+		u64 MonitorTrapFlag : 1;
+		u64 UseMsrBitmaps : 1;
+		u64 MonitorExiting : 1;
+		u64 PauseExiting : 1;
+		u64 ActivateSecondaryControls : 1;
+	};
+}VMX_PRIMARY_CONTROLS, * PVMX_PRIMARY_CONTROLS;
+
+typedef union _VMX_SECONDARY_CONTROLS
+{
+	u64 Value;
+
+	struct
+	{
+		u64 VirtualizeApicAccesses : 1;
+		u64 EnableEpt : 1;
+		u64 DescriptorTableExiting : 1;
+		u64 EnableRdtscp : 1;
+		u64 VirtualizeX2apic : 1;
+		u64 EnableVpid : 1;
+		u64 WbinvdExiting : 1;
+		u64 UnrestrictedGuest : 1;
+		u64 ApicRegisterVirtualization : 1;
+		u64 VirtualInterruptDelivery : 1;
+		u64 PauseLoopExiting : 1;
+		u64 RdrandExiting : 1;
+		u64 EnableInvpcid : 1;
+		u64 EnableVmfunc : 1;
+		u64 VmcsShadowing : 1;
+		u64 EnableEnclsExiting : 1;
+		u64 RdseedExiting : 1;
+		u64 EnablePml : 1;
+		u64 UseVirtualizationException : 1;
+		u64 ConcealVmxFromPt : 1;
+		u64 EnableXSAVES : 1;
+		u64 PasidTranslation : 1;
+		u64 EptModeBasedExecuteControl : 1;
+		u64 EptSubpageWritePerms : 1;
+		u64 IntelPTUseGPA : 1;
+		u64 UseTscScaling : 1;
+		u64 EnableUserWaitAndPause : 1;
+		u64 EnablePConfig : 1;
+		u64 VmmBusLockDetection : 1;
+		u64 InstructionTimeout : 1;
+	};
+
+}VMX_SECONDARY_CONTROLS, * PVMX_SECONDARY_CONTROLS;
+
+typedef union _VMX_PIN_CONTROLS
+{
+	u64 Value;
+
+	struct
+	{
+		u64 ExternalInterruptExiting : 1;
+		u64 NmiExiting : 1;
+		u64 VirtualNmi : 1;
+		u64 ActivateVmxPremptionTimer : 1;
+		u64 ProcessPostedInterrupts;
+	};
+
+}VMX_PIN_CONTROLS, *PVMX_PIN_CONTROLS;
+
+typedef union _VMX_EXIT_CONTROLS
+{
+	u64 Value;
+
+	struct
+	{
+		u64 Reserved0 : 2;
+		u64 SaveDbgControls : 1;
+		u64 Reserved1 : 6;
+		u64 HostAddressSpaceSize : 1;
+		u64 Reserved2 : 2;
+		u64 LoadIa32PerfGlobalControl : 1;
+		u64 Reserved3 : 2;
+		u64 AckInterruptOnExit : 1;
+		u64 Reserved4 : 2;
+		u64 SaveIa32Pat : 1;
+		u64 LoadIa32Pat : 1;
+		u64 SaveIa32Efer : 1;
+		u64 LoadIa32Efer : 1;
+		u64 SaveVmxPreemptionTimerValue : 1;
+		u64 ClearIa32Bndcfgs : 1;
+		u64 ConcealVmxFromPt : 1;
+	};
+
+}VMX_EXIT_CONTROLS, * PVMX_EXIT_CONTROLS;
+
+typedef union _VMX_ENTRY_CONTROLS
+{
+	u64 Value;
+
+	struct
+	{
+		u64 Reserved0 : 2;
+		u64 LoadDbgControls : 1;
+		u64 Reserved1 : 6;
+		u64 Ia32eModeGuest : 1;
+		u64 EntryToSmm : 1;
+		u64 DeactivateDualMonitorTreatment : 1;
+		u64 Reserved2 : 1;
+		u64 LoadIa32PerfGlobalControl : 1;
+		u64 LoadIa32Pat : 1;
+		u64 LoadIa32Efer : 1;
+		u64 LoadIa32Bndcfgs : 1;
+		u64 ConcealVmxFromPt : 1;
+	};
+
+}VMX_ENTRY_CONTROLS, * PVMX_ENTRY_CONTROLS;
+
+
+typedef union _CR0
+{
+	u64 Value;
+
+	struct
+	{
+		u64 PE : 1;  
+		u64 MP : 1;  
+		u64 EM : 1;  
+		u64 TS : 1;
+		u64 ET : 1;  
+		u64 NE : 1;  
+		u64 Reserved1 : 10;
+		u64 WP : 1;  
+		u64 Reserved2 : 1;   
+		u64 AM : 1;
+		u64 Reserved3 : 10;
+		u64 NW : 1;
+		u64 CD : 1;
+		u64 PG : 1;
+		u64 Reserved4 : 32;
+	};
+} CR0, * PCR0;
+
+typedef union _CR4
+{
+	u64 Value;
+
+	struct
+	{
+		u64 VME : 1;				
+		u64 PVI : 1;				
+		u64 TSD : 1;				
+		u64 DE : 1;					
+		u64 PSE : 1;				
+		u64 PAE : 1;				
+		u64 MCE : 1;				
+		u64 PGE : 1;				
+		u64 PCE : 1;				
+		u64 OSFXSR : 1;				
+		u64 OSXMMEXCPT : 1;			
+		u64 UMIP : 1;				
+		u64 LA57 : 1;				
+		u64 VMXE : 1;				
+		u64 SMXE : 1;				
+		u64 Reserved1 : 1;			
+		u64 FSGSBASE : 1;			
+		u64 PCIDE : 1;				
+		u64 OSXSAVE : 1;			
+		u64 KL : 1;					
+		u64 SMEP : 1;				
+		u64 SMAP : 1;				
+		u64 PKE : 1;				
+		u64 CET : 1;				
+		u64 PKS : 1;				
+		u64 Reserved2 : 39;			
+	};
+} CR4, * PCR4;
+
+typedef union _IA32_FEATURE_CONTROL
+{
+	u64 Value;
+	struct
+	{
+		u64 Lock : 1;			
+		u64 VmxInsideSmx : 1;   
+		u64 VmxOutsideSmx : 1;  
+		u64 Reserved1 : 5;		
+		u64 SenterLocal : 7;	
+		u64 SenterGlobal : 1;   
+		u64 Reserved2 : 1;		
+		u64 SgxLaunchCtl : 1;   
+		u64 SgxGlobal : 1;		
+		u64 Reserved3 : 1;		
+		u64 LmceEnable : 1;		
+		u64 Reserved4 : 43;		
+	};
+} IA32_FEATURE_CONTROL, * PIA32_FEATURE_CONTROL;
+
+typedef union _RFLAGS 
+{
+	u64 Value;
+
+	struct 
+	{
+		u64 CF : 1;          
+		u64 Reserved1 : 1;   
+		u64 PF : 1;          
+		u64 Reserved2 : 1;   
+		u64 AF : 1;          
+		u64 Reserved3 : 1;   
+		u64 ZF : 1;          
+		u64 SF : 1;          
+		u64 TF : 1;          
+		u64 IF : 1;		     
+		u64 DF : 1;          
+		u64 OF : 1;          
+		u64 Iopl : 2;        
+		u64 NT : 1;          
+		u64 Reserved4 : 1;   
+		u64 RF : 1;          
+		u64 VM : 1;          
+		u64 AC : 1;          
+		u64 VIF : 1;         
+		u64 VIP : 1;         
+		u64 Id : 1;          
+		u64 Reserved5 : 10;  
+	};
+
+}RFLAGS, * PRFLAGS;
+
+enum class VmcsField : unsigned __int32 {
+	// 16-Bit Control Field
+	VirtualProcessorId = 0x00000000,
+	PostedInterruptNotification = 0x00000002,
+	EptpIndex = 0x00000004,
+	// 16-Bit Guest-State Fields
+	GuestEsSelector = 0x00000800,
+	GuestCsSelector = 0x00000802,
+	GuestSsSelector = 0x00000804,
+	GuestDsSelector = 0x00000806,
+	GuestFsSelector = 0x00000808,
+	GuestGsSelector = 0x0000080a,
+	GuestLdtrSelector = 0x0000080c,
+	GuestTrSelector = 0x0000080e,
+	GuestInterruptStatus = 0x00000810,
+	PmlIndex = 0x00000812,
+	// 16-Bit Host-State Fields
+	HostEsSelector = 0x00000c00,
+	HostCsSelector = 0x00000c02,
+	HostSsSelector = 0x00000c04,
+	HostDsSelector = 0x00000c06,
+	HostFsSelector = 0x00000c08,
+	HostGsSelector = 0x00000c0a,
+	HostTrSelector = 0x00000c0c,
+	// 64-Bit Control Fields
+	IoBitmapA = 0x00002000,
+	IoBitmapAHigh = 0x00002001,
+	IoBitmapB = 0x00002002,
+	IoBitmapBHigh = 0x00002003,
+	MsrBitmap = 0x00002004,
+	MsrBitmapHigh = 0x00002005,
+	VmExitMsrStoreAddr = 0x00002006,
+	VmExitMsrStoreAddrHigh = 0x00002007,
+	VmExitMsrLoadAddr = 0x00002008,
+	VmExitMsrLoadAddrHigh = 0x00002009,
+	VmEntryMsrLoadAddr = 0x0000200a,
+	VmEntryMsrLoadAddrHigh = 0x0000200b,
+	ExecutiveVmcsPointer = 0x0000200c,
+	ExecutiveVmcsPointerHigh = 0x0000200d,
+	TscOffset = 0x00002010,
+	TscOffsetHigh = 0x00002011,
+	VirtualApicPageAddr = 0x00002012,
+	VirtualApicPageAddrHigh = 0x00002013,
+	ApicAccessAddr = 0x00002014,
+	ApicAccessAddrHigh = 0x00002015,
+	EptPointer = 0x0000201a,
+	EptPointerHigh = 0x0000201b,
+	EoiExitBitmap0 = 0x0000201c,
+	EoiExitBitmap0High = 0x0000201d,
+	EoiExitBitmap1 = 0x0000201e,
+	EoiExitBitmap1High = 0x0000201f,
+	EoiExitBitmap2 = 0x00002020,
+	EoiExitBitmap2High = 0x00002021,
+	EoiExitBitmap3 = 0x00002022,
+	EoiExitBitmap3High = 0x00002023,
+	EptpListAddress = 0x00002024,
+	EptpListAddressHigh = 0x00002025,
+	VmreadBitmapAddress = 0x00002026,
+	VmreadBitmapAddressHigh = 0x00002027,
+	VmwriteBitmapAddress = 0x00002028,
+	VmwriteBitmapAddressHigh = 0x00002029,
+	VirtualizationExceptionInfoAddress = 0x0000202a,
+	VirtualizationExceptionInfoAddressHigh = 0x0000202b,
+	XssExitingBitmap = 0x0000202c,
+	XssExitingBitmapHigh = 0x0000202d,
+	EnclsExitingBitmap = 0x0000202e,
+	EnclsExitingBitmapHigh = 0x0000202f,
+	TscMultiplier = 0x00002032,
+	TscMultiplierHigh = 0x00002033,
+	// 64-Bit Read-Only Data Field
+	GuestPhysicalAddress = 0x00002400,
+	GuestPhysicalAddressHigh = 0x00002401,
+	// 64-Bit Guest-State Fields
+	VmcsLinkPointer = 0x00002800,
+	VmcsLinkPointerHigh = 0x00002801,
+	GuestIa32Debugctl = 0x00002802,
+	GuestIa32DebugctlHigh = 0x00002803,
+	GuestIa32Pat = 0x00002804,
+	GuestIa32PatHigh = 0x00002805,
+	GuestIa32Efer = 0x00002806,
+	GuestIa32EferHigh = 0x00002807,
+	GuestIa32PerfGlobalCtrl = 0x00002808,
+	GuestIa32PerfGlobalCtrlHigh = 0x00002809,
+	GuestPdptr0 = 0x0000280a,
+	GuestPdptr0High = 0x0000280b,
+	GuestPdptr1 = 0x0000280c,
+	GuestPdptr1High = 0x0000280d,
+	GuestPdptr2 = 0x0000280e,
+	GuestPdptr2High = 0x0000280f,
+	GuestPdptr3 = 0x00002810,
+	GuestPdptr3High = 0x00002811,
+	GuestIa32Bndcfgs = 0x00002812,
+	GuestIa32BndcfgsHigh = 0x00002813,
+	// 64-Bit Host-State Fields
+	HostIa32Pat = 0x00002c00,
+	HostIa32PatHigh = 0x00002c01,
+	HostIa32Efer = 0x00002c02,
+	HostIa32EferHigh = 0x00002c03,
+	HostIa32PerfGlobalCtrl = 0x00002c04,
+	HostIa32PerfGlobalCtrlHigh = 0x00002c05,
+	// 32-Bit Control Fields
+	PinBasedVmExecControl = 0x00004000,
+	CpuBasedVmExecControl = 0x00004002,
+	ExceptionBitmap = 0x00004004,
+	PageFaultErrorCodeMask = 0x00004006,
+	PageFaultErrorCodeMatch = 0x00004008,
+	Cr3TargetCount = 0x0000400a,
+	VmExitControls = 0x0000400c,
+	VmExitMsrStoreCount = 0x0000400e,
+	VmExitMsrLoadCount = 0x00004010,
+	VmEntryControls = 0x00004012,
+	VmEntryMsrLoadCount = 0x00004014,
+	VmEntryIntrInfoField = 0x00004016,
+	VmEntryExceptionErrorCode = 0x00004018,
+	VmEntryInstructionLen = 0x0000401a,
+	TprThreshold = 0x0000401c,
+	SecondaryVmExecControl = 0x0000401e,
+	PleGap = 0x00004020,
+	PleWindow = 0x00004022,
+	// 32-Bit Read-Only Data Fields
+	VmInstructionError = 0x00004400,
+	VmExitReason = 0x00004402,
+	VmExitIntrInfo = 0x00004404,
+	VmExitIntrErrorCode = 0x00004406,
+	IdtVectoringInfoField = 0x00004408,
+	IdtVectoringErrorCode = 0x0000440a,
+	VmExitInstructionLen = 0x0000440c,
+	VmxInstructionInfo = 0x0000440e,
+	// 32-Bit Guest-State Fields
+	GuestEsLimit = 0x00004800,
+	GuestCsLimit = 0x00004802,
+	GuestSsLimit = 0x00004804,
+	GuestDsLimit = 0x00004806,
+	GuestFsLimit = 0x00004808,
+	GuestGsLimit = 0x0000480a,
+	GuestLdtrLimit = 0x0000480c,
+	GuestTrLimit = 0x0000480e,
+	GuestGdtrLimit = 0x00004810,
+	GuestIdtrLimit = 0x00004812,
+	GuestEsArBytes = 0x00004814,
+	GuestCsArBytes = 0x00004816,
+	GuestSsArBytes = 0x00004818,
+	GuestDsArBytes = 0x0000481a,
+	GuestFsArBytes = 0x0000481c,
+	GuestGsArBytes = 0x0000481e,
+	GuestLdtrArBytes = 0x00004820,
+	GuestTrArBytes = 0x00004822,
+	GuestInterruptibilityInfo = 0x00004824,
+	GuestActivityState = 0x00004826,
+	GuestSmbase = 0x00004828,
+	GuestSysenterCs = 0x0000482a,
+	VmxPreemptionTimerValue = 0x0000482e,
+	// 32-Bit Host-State Field
+	HostIa32SysenterCs = 0x00004c00,
+	// Natural-Width Control Fields
+	Cr0GuestHostMask = 0x00006000,
+	Cr4GuestHostMask = 0x00006002,
+	Cr0ReadShadow = 0x00006004,
+	Cr4ReadShadow = 0x00006006,
+	Cr3TargetValue0 = 0x00006008,
+	Cr3TargetValue1 = 0x0000600a,
+	Cr3TargetValue2 = 0x0000600c,
+	Cr3TargetValue3 = 0x0000600e,
+	// Natural-Width Read-Only Data Fields
+	ExitQualification = 0x00006400,
+	IoRcx = 0x00006402,
+	IoRsi = 0x00006404,
+	IoRdi = 0x00006406,
+	IoRip = 0x00006408,
+	GuestLinearAddress = 0x0000640a,
+	// Natural-Width Guest-State Fields
+	GuestCr0 = 0x00006800,
+	GuestCr3 = 0x00006802,
+	GuestCr4 = 0x00006804,
+	GuestEsBase = 0x00006806,
+	GuestCsBase = 0x00006808,
+	GuestSsBase = 0x0000680a,
+	GuestDsBase = 0x0000680c,
+	GuestFsBase = 0x0000680e,
+	GuestGsBase = 0x00006810,
+	GuestLdtrBase = 0x00006812,
+	GuestTrBase = 0x00006814,
+	GuestGdtrBase = 0x00006816,
+	GuestIdtrBase = 0x00006818,
+	GuestDr7 = 0x0000681a,
+	GuestRsp = 0x0000681c,
+	GuestRip = 0x0000681e,
+	GuestRflags = 0x00006820,
+	GuestPendingDbgExceptions = 0x00006822,
+	GuestSysenterEsp = 0x00006824,
+	GuestSysenterEip = 0x00006826,
+	// Natural-Width Host-State Fields
+	HostCr0 = 0x00006c00,
+	HostCr3 = 0x00006c02,
+	HostCr4 = 0x00006c04,
+	HostFsBase = 0x00006c06,
+	HostGsBase = 0x00006c08,
+	HostTrBase = 0x00006c0a,
+	HostGdtrBase = 0x00006c0c,
+	HostIdtrBase = 0x00006c0e,
+	HostIa32SysenterEsp = 0x00006c10,
+	HostIa32SysenterEip = 0x00006c12,
+	HostRsp = 0x00006c14,
+	HostRip = 0x00006c16
+};
+
+enum class VmxExitReason : unsigned __int16 {
+	ExceptionOrNmi = 0,
+	ExternalInterrupt = 1,
+	TripleFault = 2,
+	Init = 3,
+	Sipi = 4,
+	IoSmi = 5,
+	OtherSmi = 6,
+	PendingInterrupt = 7,
+	NmiWindow = 8,
+	TaskSwitch = 9,
+	Cpuid = 10,
+	GetSec = 11,
+	Hlt = 12,
+	Invd = 13,
+	Invlpg = 14,
+	Rdpmc = 15,
+	Rdtsc = 16,
+	Rsm = 17,
+	Vmcall = 18,
+	Vmclear = 19,
+	Vmlaunch = 20,
+	Vmptrld = 21,
+	Vmptrst = 22,
+	Vmread = 23,
+	Vmresume = 24,
+	Vmwrite = 25,
+	Vmoff = 26,
+	Vmon = 27,
+	CrAccess = 28,
+	DrAccess = 29,
+	IoInstruction = 30,
+	MsrRead = 31,
+	MsrWrite = 32,
+	InvalidGuestState = 33,
+	MsrLoading = 34,
+	Undefined35 = 35,
+	MwaitInstruction = 36,
+	MonitorTrapFlag = 37,
+	Undefined38 = 38,
+	MonitorInstruction = 39,
+	PauseInstruction = 40,
+	MachineCheck = 41,
+	Undefined42 = 42,
+	TprBelowThreshold = 43,
+	ApicAccess = 44,
+	VirtualizedEoi = 45,
+	GdtrOrIdtrAccess = 46,
+	LdtrOrTrAccess = 47,
+	EptViolation = 48,
+	EptMisconfig = 49,
+	Invept = 50,
+	Rdtscp = 51,
+	VmxPreemptionTime = 52,
+	Invvpid = 53,
+	Wbinvd = 54,
+	Xsetbv = 55,
+	ApicWrite = 56,
+	Rdrand = 57,
+	Invpcid = 58,
+	Vmfunc = 59,
+	Undefined60 = 60,
+	Rdseed = 61,
+	Undefined62 = 62,
+	Xsaves = 63,
+	Xrstors = 64,
+	Unwait = 67,
+	Tpause = 68,
+};
+static_assert(sizeof(VmxExitReason) == 2, "Size check");
+
+enum class VmxInstructionError {
+	VmcallInVmxRootOperation = 1,
+	VmclearInvalidAddress = 2,
+	VmclearVmxonPoiner = 3,
+	VmlaunchNonclearVmcs = 4,
+	VmresumeNonlaunchedVmcs = 5,
+	VmresumeAfterVmxoff = 6,
+	EntryInvalidControlField = 7,
+	EntryInvalidHostStateField = 8,
+	VmptrldInvalidAddress = 9,
+	VmptrldVmxonPointer = 10,
+	VmptrldIncorrectVmcsRevisionId = 11,
+	UnsupportedVmcsComponent = 12,
+	VmwriteReadOnlyVmcsComponent = 13,
+	VmxonInVmxRootOperation = 15,
+	EntryInvalidExecutiveVmcsPointer = 16,
+	EntryNonlaunchedExecutiveVmcs = 17,
+	EntryExecutiveVmcsPointerNonVmxonPointer = 18,
+	VmcallNonClearVmcs = 19,
+	VmcallInvalidVmExitControlFields = 20,
+	VmcallIncorrectMsegRevisionId = 22,
+	VmxoffUnderDualMonitorTreatmentOfSmisAndSmm = 23,
+	VmcallInvalidSmmMonitorFeatures = 24,
+	EntryInvalidVmExecutionControlFieldsInExecutiveVmcs = 25,
+	EntryEventsBlockedByMovSs = 26,
+	InvalidOperandToInveptInvvpid = 28,
+};
