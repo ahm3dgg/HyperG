@@ -175,6 +175,7 @@ VmEptInitialize(PVCPU VCPU)
 			VCPU->Epde[i][j].Write = 1;
 			VCPU->Epde[i][j].Execute = 1;
 			VCPU->Epde[i][j].PageFrameNumber = (i * 512) + j;
+			VCPU->Epde[i][j].Large = 1;
 			VCPU->Epde[i][j].Type = VmMtrrGetMemoryType(VCPU, VCPU->Epde[i][i].PageFrameNumber * 2_MB);
 		}
 	}
@@ -183,33 +184,34 @@ VmEptInitialize(PVCPU VCPU)
 VOID 
 VmInit(usize GuestRip, usize GuestRsp)
 {
-	PVCPU VCPU = reinterpret_cast<PVCPU>(ExAllocatePool(NonPagedPool, sizeof(VCPU)));
+	PVCPU vcpu = reinterpret_cast<PVCPU>(ExAllocatePool(NonPagedPool, sizeof(VCPU)));
+	RtlSecureZeroMemory(vcpu, sizeof(VCPU));
 
-	if (!VCPU)
+	if (!vcpu)
 	{
 		Log("Failed to allocate VCPU, short on non-paged pool memory.\n");
 		return;
 	}
 	
-	VmMtrrInitialize(VCPU);
+	VmMtrrInitialize(vcpu);
 
-	VmEptInitialize(VCPU);
+	VmEptInitialize(vcpu);
 
-	InitVCPU(VCPU);
+	InitVCPU(vcpu);
 
-	if (VmxOn(VCPU->Vmxon.Physical) != 0)
+	if (VmxOn(vcpu->Vmxon.Physical) != 0)
 	{
 		Log("VMXON Failed.\n");
 		return;
 	}
 
-	if (VmClear(VCPU->Vmcs.Physical) != 0)
+	if (VmClear(vcpu->Vmcs.Physical) != 0)
 	{
 		Log("VMCLEAR Failed.\n");
 		return;
 	}
 
-	if (VmPtrld(VCPU->Vmcs.Physical) != 0)
+	if (VmPtrld(vcpu->Vmcs.Physical) != 0)
 	{
 		Log("VMPTRLD Failed.\n");
 		return;
@@ -222,8 +224,8 @@ VmInit(usize GuestRip, usize GuestRsp)
 	{
 		EPT_EPTP ept_ptr = {};
 		ept_ptr.PageWalkLength = 3;
-		ept_ptr.Type = VCPU->DefaultMemoryType;
-		ept_ptr.PageFrameNumber = UtilVirtualToPhysical(VCPU->Epml4) >> PAGE_SHIFT;
+		ept_ptr.Type = vcpu->DefaultMemoryType;
+		ept_ptr.PageFrameNumber = UtilVirtualToPhysical(vcpu->Epml4) >> PAGE_SHIFT;
 		
 		VmWrite(VmcsField::EptPointer, ept_ptr.Value);
 		VmWrite(VmcsField::VirtualProcessorId, 1);
@@ -322,7 +324,7 @@ VmInit(usize GuestRip, usize GuestRsp)
 				reinterpret_cast<usize>(vmm_stack_base) - sizeof(usize)
 				);
 
-		*pvcpu = VCPU;
+		*pvcpu = vcpu;
 
 		auto vmm_rsp_initial = ALIGN_DOWN_BY(vmm_stack_base - sizeof(usize), 16);
 
