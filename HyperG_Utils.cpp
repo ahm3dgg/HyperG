@@ -38,3 +38,9 @@ UtilForEachProcessor(NTSTATUS(*CallBackRoutine)(PVOID), PVOID Context)
 
 	return STATUS_SUCCESS;
 }
+
+u64
+UtilVirtualToPhysical(void* VirtualAddress)
+{
+	return MmGetPhysicalAddress(VirtualAddress).QuadPart;
+}

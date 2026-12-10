@@ -302,6 +302,172 @@ typedef union _RFLAGS
 
 }RFLAGS, * PRFLAGS;
 
+typedef union _EPT_PML4E
+{
+	u64 Value;
+
+    struct
+    {
+        u64 Read : 1;
+        u64 Write : 1;
+        u64 Execute : 1;
+        u64 Reserved : 5;
+        u64 Accessed : 1;
+        u64 SoftwareUse : 1;
+        u64 UserModeExecute : 1;
+        u64 SoftwareUse2 : 1;
+        u64 PageFrameNumber : 36;
+        u64 ReservedHigh : 4;
+        u64 SoftwareUseHigh : 12;
+    };
+
+} EPT_PML4E, *PEPT_EPML4E;
+
+typedef union _EPT_PDPTE
+{
+	u64 Value;
+
+	struct
+	{
+		u64 Read : 1;
+		u64 Write : 1;
+		u64 Execute : 1;
+		u64 Reserved : 5;
+		u64 Accessed : 1;
+		u64 SoftwareUse : 1;
+		u64 UserModeExecute : 1;
+		u64 SoftwareUse2 : 1;
+		u64 PageFrameNumber : 36;
+		u64 ReservedHigh : 4;
+		u64 SoftwareUseHigh : 12;
+	};
+
+} EPT_PDPTE, *PEPT_PDPTE;
+
+typedef union _EPT_LARGE_PDPTE
+{
+    u64 Value;
+
+    struct
+    {
+        u64 Read : 1;
+        u64 Write : 1;
+        u64 Execute : 1;
+        u64 Type : 3;
+        u64 IgnorePat : 1;
+        u64 Large : 1;
+        u64 Accessed : 1;
+        u64 Dirty : 1;
+        u64 UserModeExecute : 1;
+        u64 SoftwareUse : 1;
+        u64 Reserved : 18;
+        u64 PageFrameNumber : 18;
+        u64 ReservedHigh : 4;
+        u64 SoftwareUseHigh : 11;
+        u64 SupressVme : 1;
+    };
+
+} EPT_LARGE_PDPTE, *PEPT_LARGE_PDPTE;
+
+typedef union _EPT_LARGE_PDE
+{
+    u64 Value;
+
+    struct
+    {
+        u64 Read : 1;
+        u64 Write : 1;
+        u64 Execute : 1;
+        u64 Type : 3;
+        u64 IgnorePat : 1;
+        u64 Large : 1;
+        u64 Accessed : 1;
+        u64 Dirty : 1;
+        u64 UserModeExecute : 1;
+        u64 SoftwareUse : 1;
+        u64 Reserved : 9;
+        u64 PageFrameNumber : 27;
+        u64 ReservedHigh : 4;
+        u64 SoftwareUseHigh : 11;
+        u64 SupressVme : 1;
+    };
+
+} EPT_LARGE_PDE, *PEPT_LARGE_PDE;
+
+typedef union _EPT_EPTP
+{
+	u64 Value;
+
+    struct
+    {
+        u64 Type : 3;
+        u64 PageWalkLength : 3;
+        u64 EnableAccessAndDirtyFlags : 1;
+        u64 Reserved : 5;
+        u64 PageFrameNumber : 36;
+        u64 ReservedHigh : 16;
+    };
+
+} EPT_EPTP, *PEPT_EPTP;
+
+typedef union _MTRR_CAPABILITIES
+{
+	u64 Value;
+
+    struct
+    {
+        u64 VarCnt : 8;
+        u64 FixedSupported : 1;
+        u64 Reserved : 1;
+        u64 WcSupported : 1;
+        u64 SmrrSupported : 1;
+        u64 Reserved_2 : 52;
+    };
+
+} MTRR_CAPABILITIES, *PMTRR_CAPABILITIES;
+
+typedef union _MTRR_VARIABLE_BASE
+{
+    u64 Value;
+
+    struct
+    {
+        u64 Type : 8;
+        u64 Reserved : 4;
+        u64 PhysBase : 36;
+        u64 Reserved2 : 16;
+    };
+
+} MTRR_VARIABLE_BASE, *PMTRR_VARIABLE_BASE;
+
+typedef union _MTRR_VARIABLE_MASK
+{
+    u64 Value;
+
+    struct
+    {
+        u64 Reserved : 11;
+        u64 Enabled : 1;
+        u64 PhysMask : 36;
+        u64 Reserved2 : 16;
+    };
+
+} MTRR_VARIABLE_MASK, *PMTRR_VARIABLE_MASK;
+
+typedef union _MTRR_DEFAULT_TYPE
+{
+	u64 Value;
+
+	struct
+	{
+		u64 DefaultMemoryType : 8;
+		u64 Reserved : 2;
+		u64 FixedMtrrsEnabled : 1;
+		u64 MtrrsEnabled : 1;
+	};
+
+}MTRR_DEFAULT_TYPE, *PMTRR_DEFAULT_TYPE;
+
 enum class VmcsField : unsigned __int32 {
 	// 16-Bit Control Field
 	VirtualProcessorId = 0x00000000,

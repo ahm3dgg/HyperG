@@ -94,38 +94,140 @@ NTSTATUS StopVm(PVOID Context)
 	return STATUS_SUCCESS;
 }
 
+VOID
+VmMtrrInitialize(PVCPU VCPU)
+{
+	VCPU->DefaultMemoryType = ReadMsr(MSR::Ia32MtrrDefType);
+
+	MTRR_CAPABILITIES mtrr_cap = { ReadMsr(MSR::Ia32MtrrCap) };
+
+	for (u64 i = 0; i < mtrr_cap.VarCnt; i++)
+	{
+		auto msr_base = static_cast<MSR>((u64)MSR::Ia32MtrrPhysBaseN + i * 2);
+		auto msr_mask = static_cast<MSR>((u64)MSR::Ia32MtrrPhysMaskN + i * 2);
+
+		MTRR_VARIABLE_BASE mtrr_base { ReadMsr(msr_base) };
+		MTRR_VARIABLE_MASK mtrr_mask { ReadMsr(msr_mask) };
+
+		VCPU->MtrrData[i].Type = mtrr_base.Type;
+		VCPU->MtrrData[i].Enabled = mtrr_mask.Enabled;
+
+		unsigned long bit = 0;
+		_BitScanForward64(&bit, mtrr_mask.PhysMask * PAGE_SIZE);
+
+		if (VCPU->MtrrData[i].Enabled)
+		{
+			auto physc_min = mtrr_base.PhysBase * PAGE_SIZE;
+			auto physc_max = physc_min + (1ULL << bit) - 1;
+
+			VCPU->MtrrData[i].PhysicalAddressMin = physc_min;
+			VCPU->MtrrData[i].PhysicalAddressMax = physc_max;
+		}
+	}
+}
+
+u32
+VmMtrrGetMemoryType(PVCPU VCPU, u64 PageAddress)
+{
+	
+	u32 memory_type = VCPU->DefaultMemoryType;
+
+	for (u64 i = 0; i < ARRAYSIZE(VCPU->MtrrData); i++)
+	{
+		if (!VCPU->MtrrData[i].Enabled)
+		{
+			continue;
+		}
+
+		if (
+			PageAddress + (2_MB - 1) >= VCPU->MtrrData[i].PhysicalAddressMin &&
+			PageAddress <= VCPU->MtrrData[i].PhysicalAddressMax)
+		{
+			memory_type = VCPU->MtrrData[i].Type;
+			break;
+		}
+	}
+
+	return memory_type;
+}
+
+VOID
+VmEptInitialize(PVCPU VCPU)
+{
+	VCPU->Epml4[0].Read = 1;
+	VCPU->Epml4[0].Write = 1;
+	VCPU->Epml4[0].Execute = 1;
+	VCPU->Epml4[0].PageFrameNumber = UtilVirtualToPhysical(&VCPU->Epdpt) >> PAGE_SHIFT;
+
+	for (u64 i = 0; i < 512; i++)
+	{
+		VCPU->Epdpt[i].Read = 1;
+		VCPU->Epdpt[i].Write = 1;
+		VCPU->Epdpt[i].Execute = 1;
+		VCPU->Epdpt[i].PageFrameNumber = UtilVirtualToPhysical(&VCPU->Epde[i][0]) >> PAGE_SHIFT;
+	}
+
+	for (u64 i = 0; i < 512; i++)
+	{
+		for (u64 j = 0; j < 512; j++)
+		{
+			VCPU->Epde[i][j].Read = 1;
+			VCPU->Epde[i][j].Write = 1;
+			VCPU->Epde[i][j].Execute = 1;
+			VCPU->Epde[i][j].PageFrameNumber = (i * 512) + j;
+			VCPU->Epde[i][j].Type = VmMtrrGetMemoryType(VCPU, VCPU->Epde[i][i].PageFrameNumber * 2_MB);
+		}
+	}
+}
+
 VOID 
 VmInit(usize GuestRip, usize GuestRsp)
 {
-	PVCPU Vcpu = reinterpret_cast<PVCPU>(ExAllocatePool(NonPagedPool, sizeof(VCPU)));
+	PVCPU VCPU = reinterpret_cast<PVCPU>(ExAllocatePool(NonPagedPool, sizeof(VCPU)));
 
-	if (!Vcpu)
+	if (!VCPU)
 	{
 		Log("Failed to allocate VCPU, short on non-paged pool memory.\n");
 		return;
 	}
 	
-	InitVCPU(Vcpu);
+	VmMtrrInitialize(VCPU);
 
-	if (VmxOn(Vcpu->Vmxon.Physical) != 0)
+	VmEptInitialize(VCPU);
+
+	InitVCPU(VCPU);
+
+	if (VmxOn(VCPU->Vmxon.Physical) != 0)
 	{
 		Log("VMXON Failed.\n");
 		return;
 	}
 
-	if (VmClear(Vcpu->Vmcs.Physical) != 0)
+	if (VmClear(VCPU->Vmcs.Physical) != 0)
 	{
 		Log("VMCLEAR Failed.\n");
 		return;
 	}
 
-	if (VmPtrld(Vcpu->Vmcs.Physical) != 0)
+	if (VmPtrld(VCPU->Vmcs.Physical) != 0)
 	{
 		Log("VMPTRLD Failed.\n");
 		return;
 	}
 
 	Log("Entered VMX Operation.\n");
+
+
+	// EPT
+	{
+		EPT_EPTP ept_ptr = {};
+		ept_ptr.PageWalkLength = 3;
+		ept_ptr.Type = VCPU->DefaultMemoryType;
+		ept_ptr.PageFrameNumber = UtilVirtualToPhysical(VCPU->Epml4) >> PAGE_SHIFT;
+		
+		VmWrite(VmcsField::EptPointer, ept_ptr.Value);
+		VmWrite(VmcsField::VirtualProcessorId, 1);
+	}
 
 	auto cs = GetSegmentDescriptor(AsmReadCS());
 	auto ss = GetSegmentDescriptor(AsmReadSS());
@@ -220,7 +322,7 @@ VmInit(usize GuestRip, usize GuestRsp)
 				reinterpret_cast<usize>(vmm_stack_base) - sizeof(usize)
 				);
 
-		*pvcpu = Vcpu;
+		*pvcpu = VCPU;
 
 		auto vmm_rsp_initial = ALIGN_DOWN_BY(vmm_stack_base - sizeof(usize), 16);
 
@@ -268,6 +370,8 @@ VmInit(usize GuestRip, usize GuestRsp)
 		vmx_secondary_controls.EnableXSAVES = true;
 		vmx_secondary_controls.EnableInvpcid = true;
 		vmx_secondary_controls.EnableRdtscp = true;
+		vmx_secondary_controls.EnableVpid = true;
+		vmx_secondary_controls.EnableEpt = true;
 		VmWrite(VmcsField::SecondaryVmExecControl,
 			AdjustControls(MSR::Ia32VmxProcBasedCtls2, vmx_secondary_controls.Value));
 
