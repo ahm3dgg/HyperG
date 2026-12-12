@@ -28,7 +28,7 @@ DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 
 	DriverObject->DriverUnload = DriverUnload;
 
-	Log("[+] HyperG Loaded.\n");
+	Log("HyperG Loaded.\n");
 	UtilForEachProcessor(StartVm, nullptr);
 
 	return STATUS_SUCCESS;

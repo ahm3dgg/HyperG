@@ -151,41 +151,187 @@ VmMtrrGetMemoryType(PVCPU VCPU, u64 PageAddress)
 	return memory_type;
 }
 
+PEPT_COMMON_ENTRY
+VmEptConstructTable(PVCPU VCPU, PEPT_COMMON_ENTRY Table, usize TableLevel, u64 PhysicalAddress)
+{
+	GUEST_PHYSICAL_ADDRESS gpa{ PhysicalAddress };
+
+	switch (TableLevel)
+	{
+		case 4:
+		{
+			// PML4 (512 GB)
+			auto &pml4e = Table[gpa._4KB.PML4Index];
+
+			if (!pml4e.Value)
+			{
+				auto pdpt = reinterpret_cast<PEPT_COMMON_ENTRY>(ExAllocatePool(NonPagedPool, PAGE_SIZE));
+				RtlSecureZeroMemory(pdpt, PAGE_SIZE);
+
+				pml4e.Read = 1;
+				pml4e.Write = 1;
+				pml4e.Execute = 1;
+				pml4e.PageFrameNumber = UtilVirtualToPhysical(pdpt) >> PAGE_SHIFT;
+			}
+
+			auto pdpt = reinterpret_cast<PEPT_COMMON_ENTRY>(UtilPhysicalToVirtual(pml4e.PageFrameNumber << PAGE_SHIFT));
+			return VmEptConstructTable(VCPU, pdpt, TableLevel - 1, PhysicalAddress);
+
+		} break;
+
+		case 3:
+		{
+			// PDPT (1GB)
+
+			auto &pdpte = Table[gpa._4KB.PageDirectoryPointerIndex];
+
+			if (!pdpte.Value)
+			{
+				auto pd = reinterpret_cast<PEPT_COMMON_ENTRY>(ExAllocatePool(NonPagedPool, PAGE_SIZE));
+				RtlSecureZeroMemory(pd, PAGE_SIZE);
+
+				pdpte.Read = 1;
+				pdpte.Write = 1;
+				pdpte.Execute = 1;
+				pdpte.PageFrameNumber = UtilVirtualToPhysical(pd) >> PAGE_SHIFT;
+			}
+
+			auto pd = reinterpret_cast<PEPT_COMMON_ENTRY>(UtilPhysicalToVirtual(pdpte.PageFrameNumber << PAGE_SHIFT));
+			return VmEptConstructTable(VCPU, pd, TableLevel - 1, PhysicalAddress);
+
+		} break;
+
+		case 2:
+		{
+			// PD (2MB)
+			auto &pde = Table[gpa._4KB.PageDirectoryIndex];
+		
+			if (!pde.Value)
+			{
+				auto pt = reinterpret_cast<PEPT_COMMON_ENTRY>(ExAllocatePool(NonPagedPool, PAGE_SIZE));
+				RtlSecureZeroMemory(pt, PAGE_SIZE);
+
+				pde.Read = 1;
+				pde.Write = 1;
+				pde.Execute = 1;
+				pde.PageFrameNumber = UtilVirtualToPhysical(pt) >> PAGE_SHIFT;
+			}
+
+			auto pt = reinterpret_cast<PEPT_COMMON_ENTRY>(UtilPhysicalToVirtual(pde.PageFrameNumber << PAGE_SHIFT));
+			return VmEptConstructTable(VCPU, pt, TableLevel - 1, PhysicalAddress);
+
+		} break;
+
+		case 1:
+		{
+			// PT (4KB)
+
+			auto& pte = Table[gpa._4KB.PageTableIndex];
+
+			if (!pte.Value)
+			{
+				pte.Read = 1;
+				pte.Write = 1;
+				pte.Execute = 1;
+				pte.PageFrameNumber = PhysicalAddress >> PAGE_SHIFT;
+				pte.MemoryType = VmMtrrGetMemoryType(VCPU, PhysicalAddress);
+			}
+
+			return &pte;
+		};
+		default:
+		{
+			BREAK();
+			return nullptr;
+		}
+	}
+}
+
+VOID
+VmEptFree(PEPT_COMMON_ENTRY Table, u64 TableLevel)
+{
+	for (usize i = 0; i < 512; i++)
+	{
+		auto entry = Table[i];
+
+		if (entry.PageFrameNumber)
+		{
+			auto sub_table = reinterpret_cast<PEPT_COMMON_ENTRY>(
+				UtilPhysicalToVirtual(entry.PageFrameNumber << PAGE_SHIFT));
+
+			switch (TableLevel)
+			{
+			case 4:	// Table = PML4, SubTable = PDPT
+			case 3: // Table = PDPT, SubTable = PD
+			{
+				VmEptFree(sub_table, TableLevel - 1);
+			} break;
+
+			case 2:	// Table = PD, SubTable = PT
+			{
+				ExFreePool(sub_table);
+			} break;
+			}
+		}
+	}
+
+	ExFreePool(Table);
+}
+
 VOID
 VmEptInitialize(PVCPU VCPU)
 {
-	VCPU->Epml4[0].Read = 1;
-	VCPU->Epml4[0].Write = 1;
-	VCPU->Epml4[0].Execute = 1;
-	VCPU->Epml4[0].PageFrameNumber = UtilVirtualToPhysical(&VCPU->Epdpt) >> PAGE_SHIFT;
+	usize physc_memory_ranges_count = 0;
 
-	for (u64 i = 0; i < 512; i++)
-	{
-		VCPU->Epdpt[i].Read = 1;
-		VCPU->Epdpt[i].Write = 1;
-		VCPU->Epdpt[i].Execute = 1;
-		VCPU->Epdpt[i].PageFrameNumber = UtilVirtualToPhysical(&VCPU->Epde[i][0]) >> PAGE_SHIFT;
-	}
+	auto physc_memory_ranges = MmGetPhysicalMemoryRanges();
+	
+	VCPU->pml4 = reinterpret_cast<PEPT_EPML4E>(ExAllocatePool(NonPagedPool, PAGE_SIZE));
+	RtlSecureZeroMemory(VCPU->pml4, PAGE_SIZE);
 
-	for (u64 i = 0; i < 512; i++)
+	for (;;)
 	{
-		for (u64 j = 0; j < 512; j++)
+		auto physc_memory_range = physc_memory_ranges[physc_memory_ranges_count];
+		
+		if (!physc_memory_range.BaseAddress.QuadPart && !physc_memory_range.NumberOfBytes.QuadPart)
 		{
-			VCPU->Epde[i][j].Read = 1;
-			VCPU->Epde[i][j].Write = 1;
-			VCPU->Epde[i][j].Execute = 1;
-			VCPU->Epde[i][j].PageFrameNumber = (i * 512) + j;
-			VCPU->Epde[i][j].Large = 1;
-			VCPU->Epde[i][j].Type = VmMtrrGetMemoryType(VCPU, VCPU->Epde[i][i].PageFrameNumber * 2_MB);
+			break;
+		}
+
+		physc_memory_ranges_count++;
+		
+		auto page_count = static_cast<u64>(physc_memory_range.NumberOfBytes.QuadPart) / PAGE_SIZE;
+
+		for (u64 pagei = 0ULL; pagei < page_count; pagei++)
+		{
+			auto page_address = physc_memory_range.BaseAddress.QuadPart + pagei * PAGE_SIZE;
+			
+			auto epte = VmEptConstructTable(
+				VCPU,
+				reinterpret_cast<PEPT_COMMON_ENTRY>(VCPU->pml4), 
+				4, 
+				page_address);
+
+			if (!epte)
+			{
+				Log("Failed to construct EPT structures for %llx\n", page_address);
+				BREAK();
+			}
 		}
 	}
+
+	ExFreePool(physc_memory_ranges);
+}
+
+PEPT_PTE
+VmEptGetEntry(PVCPU VCPU, u64 GuestPhysicalAddress)
+{
+	return nullptr;
 }
 
 VOID 
 VmInit(usize GuestRip, usize GuestRsp)
 {
 	PVCPU vcpu = reinterpret_cast<PVCPU>(ExAllocatePool(NonPagedPool, sizeof(VCPU)));
-	RtlSecureZeroMemory(vcpu, sizeof(VCPU));
 
 	if (!vcpu)
 	{
@@ -193,6 +339,8 @@ VmInit(usize GuestRip, usize GuestRsp)
 		return;
 	}
 	
+	RtlSecureZeroMemory(vcpu, sizeof(VCPU));
+
 	VmMtrrInitialize(vcpu);
 
 	VmEptInitialize(vcpu);
@@ -225,7 +373,7 @@ VmInit(usize GuestRip, usize GuestRsp)
 		EPT_EPTP ept_ptr = {};
 		ept_ptr.PageWalkLength = 3;
 		ept_ptr.Type = vcpu->DefaultMemoryType;
-		ept_ptr.PageFrameNumber = UtilVirtualToPhysical(vcpu->Epml4) >> PAGE_SHIFT;
+		ept_ptr.PageFrameNumber = UtilVirtualToPhysical(vcpu->pml4) >> PAGE_SHIFT;
 		
 		VmWrite(VmcsField::EptPointer, ept_ptr.Value);
 		VmWrite(VmcsField::VirtualProcessorId, 1);
@@ -406,13 +554,13 @@ bool VmExitHandler(PVOID InitialRsp)
 	auto vm_exit_instr = VmRead(VmcsField::GuestRip);
 	auto vm_exit_instr_len = VmRead(VmcsField::VmExitInstructionLen);
 
-	Log("VM Exit Reason -> %llx\n", vm_exit_reason);
-	Log("Instruction that caused Exit -> %llx\n", vm_exit_instr);
-
 	GUEST_CONTEXT guest_context = {
 		reinterpret_cast<PGUEST_GP_REGISTER_CONTEXT>(InitialRsp),
 		{ VmRead(VmcsField::GuestRflags) },
 	};
+
+	auto vmm_stack_base = reinterpret_cast<usize>(InitialRsp) + sizeof(GUEST_GP_REGISTER_CONTEXT);
+	auto vcpu = *reinterpret_cast<PVCPU*>(vmm_stack_base + 8);
 
 	switch (vm_exit_reason)
 	{
@@ -445,45 +593,53 @@ bool VmExitHandler(PVOID InitialRsp)
 			
 			switch (hypercall_number)
 			{
-			case HypercallNumber::TerminateVmm:
-			{
-				auto gdt_base = VmRead(VmcsField::GuestGdtrBase);
-				auto gdt_limit = VmRead(VmcsField::GuestGdtrLimit);
+				case HypercallNumber::TerminateVmm:
+				{
+					auto gdt_base = VmRead(VmcsField::GuestGdtrBase);
+					auto gdt_limit = VmRead(VmcsField::GuestGdtrLimit);
 
-				auto idt_base = VmRead(VmcsField::GuestIdtrBase);
-				auto idt_limit = VmRead(VmcsField::GuestIdtrLimit);
+					auto idt_base = VmRead(VmcsField::GuestIdtrBase);
+					auto idt_limit = VmRead(VmcsField::GuestIdtrLimit);
 
-				DESCRIPTOR_TABLE_REGISTER gdtr { gdt_limit, gdt_base };
-				DESCRIPTOR_TABLE_REGISTER idtr { idt_limit, idt_base };
+					DESCRIPTOR_TABLE_REGISTER gdtr { gdt_limit, gdt_base };
+					DESCRIPTOR_TABLE_REGISTER idtr { idt_limit, idt_base };
 
-				AsmWriteGDTR(&gdtr);
-				AsmWriteIDTR(&idtr);
+					AsmWriteGDTR(&gdtr);
+					AsmWriteIDTR(&idtr);
 
-				guest_context.Rflags.CF = 0;
-				guest_context.Rflags.PF = 0;
-				guest_context.Rflags.AF = 0;
-				guest_context.Rflags.ZF = 0;
-				guest_context.Rflags.SF = 0;
-				guest_context.Rflags.OF = 0;
-				guest_context.Rflags.CF = 0;
+					guest_context.Rflags.CF = 0;
+					guest_context.Rflags.PF = 0;
+					guest_context.Rflags.AF = 0;
+					guest_context.Rflags.ZF = 0;
+					guest_context.Rflags.SF = 0;
+					guest_context.Rflags.OF = 0;
+					guest_context.Rflags.CF = 0;
 
-				guest_context.GpRegisters->Rax = guest_context.Rflags.Value;
-				guest_context.GpRegisters->Rcx = vm_exit_instr + vm_exit_instr_len;
-				guest_context.GpRegisters->Rdx = VmRead(VmcsField::GuestRsp);
+					guest_context.GpRegisters->Rax = guest_context.Rflags.Value;
+					guest_context.GpRegisters->Rcx = vm_exit_instr + vm_exit_instr_len;
+					guest_context.GpRegisters->Rdx = VmRead(VmcsField::GuestRsp);
 
-				auto vmm_stack_base = reinterpret_cast<usize>(InitialRsp) + sizeof(GUEST_GP_REGISTER_CONTEXT);
-				auto pvcpu = reinterpret_cast<PVCPU*>(vmm_stack_base + 8);
+					VmEptFree(reinterpret_cast<PEPT_COMMON_ENTRY>(vcpu->pml4), 4);
 
-				Log("HostRsp -> %llx\n", vmm_stack_base);
-				Log("VCPU Pointer -> %p\n", pvcpu);
+					ExFreePool(vcpu);
 
-				ExFreePool(*pvcpu);
+					return false;
 
-				return false;
-			} break;
+				} break;
 			}
 
 		} break;
+
+		case VmxExitReason::EptViolation:
+		{
+			auto fault_pa = VmRead(VmcsField::GuestPhysicalAddress);
+			VmEptConstructTable(vcpu, reinterpret_cast<PEPT_COMMON_ENTRY>(vcpu->pml4), 4, fault_pa);
+
+			INV_EPT_DESCRIPTOR invept_desc = {};
+			AsmInvept(InvEptType::GlobalInvalidation, &invept_desc);
+
+			return true;
+		}
 
 		default:
 		{

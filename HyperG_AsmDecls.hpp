@@ -1,6 +1,7 @@
 #pragma once
 
 #include "HyperG_Types.hpp"
+#include "HyperG_X86Structs.hpp"
 
 extern "C"
 {
@@ -37,4 +38,6 @@ extern "C"
 	void __stdcall	 AsmVmmEntryPoint();
 
 	unsigned char __stdcall AsmVmCall(u32 HypercallNumber, void* Context);
+
+	unsigned char __stdcall AsmInvept(InvEptType InvType, PINV_EPT_DESCRIPTOR InvEptDescriptor);
 };

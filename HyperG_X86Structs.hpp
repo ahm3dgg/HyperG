@@ -35,6 +35,7 @@ typedef struct _VMXON_REGION
 typedef union _IA32_VMX_BASIC
 {
 	u64 Value;
+
 	struct
 	{
 		u64 RevisionId : 31;
@@ -53,139 +54,140 @@ typedef union _IA32_VMX_BASIC
 
 typedef union _VMX_PRIMARY_CONTROLS
 {
-	u64 Value;
+	u32 Value;
 
 	struct
 	{
-		u64 Reserved0 : 2;
-		u64 InterruptWindowExiting : 1;
-		u64 UseTscOffsetting : 1;
-		u64 Reserved1 : 3;
-		u64 HltExiting : 1;
-		u64 Reserved2 : 1;
-		u64 InvlpgExiting : 1;
-		u64 MwaitExiting : 1;
-		u64 RdpmcExiting : 1;
-		u64 RdtscExiting : 1;
-		u64 Reserved3 : 2;
-		u64 Cr3LoadExiting : 1;
-		u64 Cr3StoreExiting : 1;
-		u64 Reserved4 : 2;
-		u64 Cr8LoadExiting : 1;
-		u64 Cr8StoreExiting : 1;
-		u64 UseTprShadow : 1;
-		u64 NmiWindowExiting : 1;
-		u64 MovDrExiting : 1;
-		u64 UnconditionalIoExiting : 1;
-		u64 UseIoBitmaps : 1;
-		u64 Reserved5 : 1;
-		u64 MonitorTrapFlag : 1;
-		u64 UseMsrBitmaps : 1;
-		u64 MonitorExiting : 1;
-		u64 PauseExiting : 1;
-		u64 ActivateSecondaryControls : 1;
+		u32 Reserved0 : 2;
+		u32 InterruptWindowExiting : 1;
+		u32 UseTscOffsetting : 1;
+		u32 Reserved1 : 3;
+		u32 HltExiting : 1;
+		u32 Reserved2 : 1;
+		u32 InvlpgExiting : 1;
+		u32 MwaitExiting : 1;
+		u32 RdpmcExiting : 1;
+		u32 RdtscExiting : 1;
+		u32 Reserved3 : 2;
+		u32 Cr3LoadExiting : 1;
+		u32 Cr3StoreExiting : 1;
+		u32 Reserved4 : 2;
+		u32 Cr8LoadExiting : 1;
+		u32 Cr8StoreExiting : 1;
+		u32 UseTprShadow : 1;
+		u32 NmiWindowExiting : 1;
+		u32 MovDrExiting : 1;
+		u32 UnconditionalIoExiting : 1;
+		u32 UseIoBitmaps : 1;
+		u32 Reserved5 : 1;
+		u32 MonitorTrapFlag : 1;
+		u32 UseMsrBitmaps : 1;
+		u32 MonitorExiting : 1;
+		u32 PauseExiting : 1;
+		u32 ActivateSecondaryControls : 1;
 	};
+
 }VMX_PRIMARY_CONTROLS, * PVMX_PRIMARY_CONTROLS;
 
 typedef union _VMX_SECONDARY_CONTROLS
 {
-	u64 Value;
+	u32 Value;
 
 	struct
 	{
-		u64 VirtualizeApicAccesses : 1;
-		u64 EnableEpt : 1;
-		u64 DescriptorTableExiting : 1;
-		u64 EnableRdtscp : 1;
-		u64 VirtualizeX2apic : 1;
-		u64 EnableVpid : 1;
-		u64 WbinvdExiting : 1;
-		u64 UnrestrictedGuest : 1;
-		u64 ApicRegisterVirtualization : 1;
-		u64 VirtualInterruptDelivery : 1;
-		u64 PauseLoopExiting : 1;
-		u64 RdrandExiting : 1;
-		u64 EnableInvpcid : 1;
-		u64 EnableVmfunc : 1;
-		u64 VmcsShadowing : 1;
-		u64 EnableEnclsExiting : 1;
-		u64 RdseedExiting : 1;
-		u64 EnablePml : 1;
-		u64 UseVirtualizationException : 1;
-		u64 ConcealVmxFromPt : 1;
-		u64 EnableXSAVES : 1;
-		u64 PasidTranslation : 1;
-		u64 EptModeBasedExecuteControl : 1;
-		u64 EptSubpageWritePerms : 1;
-		u64 IntelPTUseGPA : 1;
-		u64 UseTscScaling : 1;
-		u64 EnableUserWaitAndPause : 1;
-		u64 EnablePConfig : 1;
-		u64 VmmBusLockDetection : 1;
-		u64 InstructionTimeout : 1;
+		u32 VirtualizeApicAccesses : 1;
+		u32 EnableEpt : 1;
+		u32 DescriptorTableExiting : 1;
+		u32 EnableRdtscp : 1;
+		u32 VirtualizeX2apic : 1;
+		u32 EnableVpid : 1;
+		u32 WbinvdExiting : 1;
+		u32 UnrestrictedGuest : 1;
+		u32 ApicRegisterVirtualization : 1;
+		u32 VirtualInterruptDelivery : 1;
+		u32 PauseLoopExiting : 1;
+		u32 RdrandExiting : 1;
+		u32 EnableInvpcid : 1;
+		u32 EnableVmfunc : 1;
+		u32 VmcsShadowing : 1;
+		u32 EnableEnclsExiting : 1;
+		u32 RdseedExiting : 1;
+		u32 EnablePml : 1;
+		u32 UseVirtualizationException : 1;
+		u32 ConcealVmxFromPt : 1;
+		u32 EnableXSAVES : 1;
+		u32 PasidTranslation : 1;
+		u32 EptModeBasedExecuteControl : 1;
+		u32 EptSubpageWritePerms : 1;
+		u32 IntelPTUseGPA : 1;
+		u32 UseTscScaling : 1;
+		u32 EnableUserWaitAndPause : 1;
+		u32 EnablePConfig : 1;
+		u32 VmmBusLockDetection : 1;
+		u32 InstructionTimeout : 1;
 	};
 
 }VMX_SECONDARY_CONTROLS, * PVMX_SECONDARY_CONTROLS;
 
 typedef union _VMX_PIN_CONTROLS
 {
-	u64 Value;
+	u32 Value;
 
 	struct
 	{
-		u64 ExternalInterruptExiting : 1;
-		u64 NmiExiting : 1;
-		u64 VirtualNmi : 1;
-		u64 ActivateVmxPremptionTimer : 1;
-		u64 ProcessPostedInterrupts;
+		u32 ExternalInterruptExiting : 3;
+		u32 NmiExiting : 2;
+		u32 VirtualNMIs : 1;
+		u32 ActiveVmxPremptionTimer : 1;
+		u32 ProcessPostedInterrupts : 1;
 	};
 
 }VMX_PIN_CONTROLS, *PVMX_PIN_CONTROLS;
 
 typedef union _VMX_EXIT_CONTROLS
 {
-	u64 Value;
+	u32 Value;
 
 	struct
 	{
-		u64 Reserved0 : 2;
-		u64 SaveDbgControls : 1;
-		u64 Reserved1 : 6;
-		u64 HostAddressSpaceSize : 1;
-		u64 Reserved2 : 2;
-		u64 LoadIa32PerfGlobalControl : 1;
-		u64 Reserved3 : 2;
-		u64 AckInterruptOnExit : 1;
-		u64 Reserved4 : 2;
-		u64 SaveIa32Pat : 1;
-		u64 LoadIa32Pat : 1;
-		u64 SaveIa32Efer : 1;
-		u64 LoadIa32Efer : 1;
-		u64 SaveVmxPreemptionTimerValue : 1;
-		u64 ClearIa32Bndcfgs : 1;
-		u64 ConcealVmxFromPt : 1;
+		u32 Reserved0 : 2;
+		u32 SaveDbgControls : 1;
+		u32 Reserved1 : 6;
+		u32 HostAddressSpaceSize : 1;
+		u32 Reserved2 : 2;
+		u32 LoadIa32PerfGlobalControl : 1;
+		u32 Reserved3 : 2;
+		u32 AckInterruptOnExit : 1;
+		u32 Reserved4 : 2;
+		u32 SaveIa32Pat : 1;
+		u32 LoadIa32Pat : 1;
+		u32 SaveIa32Efer : 1;
+		u32 LoadIa32Efer : 1;
+		u32 SaveVmxPreemptionTimerValue : 1;
+		u32 ClearIa32Bndcfgs : 1;
+		u32 ConcealVmxFromPt : 1;
 	};
 
 }VMX_EXIT_CONTROLS, * PVMX_EXIT_CONTROLS;
 
 typedef union _VMX_ENTRY_CONTROLS
 {
-	u64 Value;
+	u32 Value;
 
 	struct
 	{
-		u64 Reserved0 : 2;
-		u64 LoadDbgControls : 1;
-		u64 Reserved1 : 6;
-		u64 Ia32eModeGuest : 1;
-		u64 EntryToSmm : 1;
-		u64 DeactivateDualMonitorTreatment : 1;
-		u64 Reserved2 : 1;
-		u64 LoadIa32PerfGlobalControl : 1;
-		u64 LoadIa32Pat : 1;
-		u64 LoadIa32Efer : 1;
-		u64 LoadIa32Bndcfgs : 1;
-		u64 ConcealVmxFromPt : 1;
+		u32 Reserved0 : 2;
+		u32 LoadDbgControls : 1;
+		u32 Reserved1 : 6;
+		u32 Ia32eModeGuest : 1;
+		u32 EntryToSmm : 1;
+		u32 DeactivateDualMonitorTreatment : 1;
+		u32 Reserved2 : 1;
+		u32 LoadIa32PerfGlobalControl : 1;
+		u32 LoadIa32Pat : 1;
+		u32 LoadIa32Efer : 1;
+		u32 LoadIa32Bndcfgs : 1;
+		u32 ConcealVmxFromPt : 1;
 	};
 
 }VMX_ENTRY_CONTROLS, * PVMX_ENTRY_CONTROLS;
@@ -394,6 +396,52 @@ typedef union _EPT_LARGE_PDE
 
 } EPT_LARGE_PDE, *PEPT_LARGE_PDE;
 
+typedef union _EPT_PDE
+{
+    u64 Value;
+
+    struct
+    {
+        u64 Read : 1;               
+        u64 Write : 1;              
+        u64 Execute : 1;            
+        u64 Reserved1 : 4;          
+        u64 MustBeZero : 1;         
+        u64 Accessed : 1;           
+        u64 Ignored1 : 1;           
+        u64 UserModeExecute : 1;    
+        u64 Ignored2 : 1;           
+        u64 PageFrameNumber : 36;   
+        u64 Reserved2 : 4;          
+        u64 Ignored3 : 12;          
+    };
+
+} EPT_PDE, *PEPT_PDE;
+
+typedef union _EPT_PTE
+{
+    u64 Value;
+
+    struct
+    {
+        u64 Read : 1;
+        u64 Write : 1;
+        u64 Execute : 1;
+        u64 Type : 3;
+        u64 IgnorePat : 1;
+        u64 Reserved1 : 1;
+        u64 Accessed : 1;
+        u64 Dirty : 1;
+        u64 UserModeExecute : 1;
+        u64 SoftwareUse : 1;
+        u64 PageFrameNumber : 36;
+        u64 ReservedHigh : 4;
+        u64 SoftwareUseHigh : 11;
+        u64 SupressVme : 1;
+    };
+
+} EPT_PTE, *PEPT_PTE;
+
 typedef union _EPT_EPTP
 {
 	u64 Value;
@@ -409,6 +457,23 @@ typedef union _EPT_EPTP
     };
 
 } EPT_EPTP, *PEPT_EPTP;
+
+typedef union _EPT_COMMON_ENTRY
+{
+	u64 Value;
+
+	struct
+	{
+		u64 Read : 1;
+		u64 Write : 1;
+		u64 Execute : 1;
+		u64 MemoryType : 3;
+		u64 Reserved1 : 6;
+		u64 PageFrameNumber : 36;
+		u64 Reserved2 : 16;
+	};
+
+} EPT_COMMON_ENTRY, *PEPT_COMMON_ENTRY;
 
 typedef union _MTRR_CAPABILITIES
 {
@@ -467,6 +532,45 @@ typedef union _MTRR_DEFAULT_TYPE
 	};
 
 }MTRR_DEFAULT_TYPE, *PMTRR_DEFAULT_TYPE;
+
+typedef union _VIRTUAL_ADDRESS
+{
+	u64 Value;
+	
+	// 4-KB Pages
+	struct
+	{
+		u64 Offset : 12;
+		u64 PageTableIndex : 9;
+		u64 PageDirectoryIndex : 9;
+		u64 PageDirectoryPointerIndex : 9;
+		u64 PML4Index : 9;
+	}_4KB;
+
+	// 2-MB Pages
+	struct
+	{
+		u64 Offset : 21;
+		u64 PageDirectoryIndex : 9;
+		u64 PageDirectoryPointerIndex : 9;
+		u64 PML4Index : 9;
+	}_2MB;
+
+	// 1-GB Pages
+	struct
+	{
+		u64 Offset : 30;
+		u64 PageDirectoryPointerIndex : 9;
+		u64 PML4Index : 9;
+	}_1GB;
+
+} GUEST_PHYSICAL_ADDRESS, *PGUEST_PHYSICAL_ADDRESS, VIRTUAL_ADDRESS, *PVIRTUAL_ADDRESS;
+
+typedef struct _INV_EPT_DESCRIPTOR 
+{
+	PEPT_EPTP EptPointer;
+	u64 Reserved1;
+} INV_EPT_DESCRIPTOR, *PINV_EPT_DESCRIPTOR;
 
 enum class VmcsField : unsigned __int32 {
 	// 16-Bit Control Field
@@ -771,4 +875,9 @@ enum class VmxInstructionError {
 	EntryInvalidVmExecutionControlFieldsInExecutiveVmcs = 25,
 	EntryEventsBlockedByMovSs = 26,
 	InvalidOperandToInveptInvvpid = 28,
+};
+
+enum class InvEptType : u32 {
+	SingleContextInvalidation = 1,
+	GlobalInvalidation = 2,
 };

@@ -44,3 +44,11 @@ UtilVirtualToPhysical(void* VirtualAddress)
 {
 	return MmGetPhysicalAddress(VirtualAddress).QuadPart;
 }
+
+PVOID
+UtilPhysicalToVirtual(u64 PhysicalAddress)
+{
+	PHYSICAL_ADDRESS pa {};
+	pa.QuadPart = PhysicalAddress;
+	return MmGetVirtualForPhysical(pa);
+}
