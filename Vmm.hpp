@@ -58,3 +58,8 @@ bool VmmExitHandler(void* InitialRsp);
 
 void 
 VmmDisableVmx();
+
+using VmxExitHandler = bool(*)(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip);
+
+void
+VmmOverrideVmExitHandler(VmxExitReason VmExitReason, VmxExitHandler Handler);

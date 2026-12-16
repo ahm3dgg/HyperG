@@ -12,6 +12,47 @@
 FORCEINLINE constexpr PHYSICAL_ADDRESS MaxPhysicalAddress() { PHYSICAL_ADDRESS pa = {}; pa.QuadPart = ~0ULL; return pa; };
 constexpr u64 VmmStackSize = 0x6000;
 
+struct VmxExitTable
+{
+	VmxExitHandler Handlers[85];
+
+	constexpr auto operator[](usize Index) -> VmxExitHandler&
+	{
+		return Handlers[Index];
+	}
+
+	constexpr auto operator[](VmxExitReason VmExitReason) -> VmxExitHandler&
+	{
+		return Handlers[static_cast<usize>(VmExitReason)];
+	}
+
+	constexpr auto operator[](VmxExitReason VmExitReason) const -> const VmxExitHandler&
+	{
+		return Handlers[static_cast<usize>(VmExitReason)];
+	}
+};
+
+static constexpr VmxExitTable BuildVmxExitTable()
+{
+	VmxExitTable VmExitTable{};
+
+	for (usize i = 0; i < 85; i++)
+	{
+		VmExitTable[i] = VmExitHandler::Default;
+	}
+
+	VmExitTable[VmxExitReason::Cpuid] = VmExitHandler::Cpuid;
+	VmExitTable[VmxExitReason::Xsetbv] = VmExitHandler::XSETBV;
+	VmExitTable[VmxExitReason::Wbinvd] = VmExitHandler::WBINVD;
+	VmExitTable[VmxExitReason::EptViolation] = VmExitHandler::EptViolation;
+	VmExitTable[VmxExitReason::Vmcall] = VmExitHandler::Vmcall;
+	VmExitTable[VmxExitReason::ExceptionOrNmi] = VmExitHandler::ExceptionOrNmi;
+
+	return VmExitTable;
+}
+
+static constinit VmxExitTable VmxExitHandlers = BuildVmxExitTable();
+
 static void
 VmmEnableVmx(PVCPU Vcpu)
 {
@@ -284,6 +325,11 @@ VmmInitializeVm(usize GuestRip, usize GuestRsp)
 			AdjustControls(Msr::Ia32VmxTrueExitCtls, vmx_exit_controls.Value));
 	}
 
+	// Exception Bitmaps
+	{
+		AsmVmWrite(VmcsField::ExceptionBitmap, 1ul << static_cast<u32>(InterruptVector::BreakpointException));
+	}
+
 	auto msr_bitmap = MmAllocateContiguousMemory(PAGE_SIZE, MaxPhysicalAddress());
 	auto msr_bitmap_physc = MmGetPhysicalAddress(msr_bitmap).QuadPart;
 	RtlSecureZeroMemory(msr_bitmap, PAGE_SIZE);
@@ -292,57 +338,34 @@ VmmInitializeVm(usize GuestRip, usize GuestRsp)
 	AsmVmLaunch();
 }
 
+PVCPU
+VmmGetVCPU(PVOID InitialRsp)
+{
+	auto vmm_stack_base = reinterpret_cast<usize>(InitialRsp) + sizeof(GUEST_GP_REGISTER_CONTEXT);
+	auto vcpu = *reinterpret_cast<PVCPU*>(vmm_stack_base + 8);
+	return vcpu;
+}
+
 bool
 VmmExitHandler(PVOID InitialRsp)
 {
 	auto vm_exit_reason = static_cast<VmxExitReason>(AsmVmRead(VmcsField::VmExitReason));
-	auto vm_exit_instr = AsmVmRead(VmcsField::GuestRip);
-	auto vm_exit_instr_len = AsmVmRead(VmcsField::VmExitInstructionLen);
 
-	GUEST_CONTEXT guest_context = {
+	GUEST_CONTEXT guest_context = 
+	{
 		reinterpret_cast<PGUEST_GP_REGISTER_CONTEXT>(InitialRsp),
 		{ AsmVmRead(VmcsField::GuestRflags) },
 	};
 
-	auto vmm_stack_base = reinterpret_cast<usize>(InitialRsp) + sizeof(GUEST_GP_REGISTER_CONTEXT);
-	auto vcpu = *reinterpret_cast<PVCPU*>(vmm_stack_base + 8);
-	
-	bool vm_continue = true;
+	auto vcpu = VmmGetVCPU(InitialRsp);
+
 	bool advance_rip = true;
-
-	switch (vm_exit_reason)
-	{
-		case VmxExitReason::Cpuid:
-			vm_continue = VmExitHandler::Cpuid(vcpu, &guest_context);
-			break;
-
-		case VmxExitReason::Invd:
-			vm_continue = VmExitHandler::INVD(vcpu, &guest_context);
-			break;
-
-		case VmxExitReason::Xsetbv:
-			vm_continue = VmExitHandler::XSETBV(vcpu, &guest_context);
-			break;
-
-		case VmxExitReason::Vmcall:
-			vm_continue = VmExitHandler::Vmcall(vcpu, &guest_context);
-			break;
-
-		case VmxExitReason::EptViolation:
-		{
-			vm_continue = VmExitHandler::EptViolation(vcpu, &guest_context);
-			advance_rip = false;
-			break;
-		}
-
-		default:
-		{
-			Logger::LogAndPause("Unhandled VM Exit.");
-		};
-	}
+	auto vm_continue = VmxExitHandlers[vm_exit_reason](vcpu, &guest_context, &advance_rip);
 
 	if (advance_rip)
 	{
+		auto vm_exit_instr = AsmVmRead(VmcsField::GuestRip);
+		auto vm_exit_instr_len = AsmVmRead(VmcsField::VmExitInstructionLen);
 		AsmVmWrite(VmcsField::GuestRip, vm_exit_instr + vm_exit_instr_len);
 	}
 
@@ -354,6 +377,11 @@ void VmmDisableVmx()
 	CR4 cr4{ AsmReadCr4() };
 	cr4.VMXE = false;
 	AsmWriteCr4(cr4.Value);
+}
+
+void VmmOverrideVmExitHandler(VmxExitReason VmExitReason, VmxExitHandler Handler)
+{
+	VmxExitHandlers[VmExitReason] = Handler;
 }
 
 NTSTATUS VmStart(PVOID Context)

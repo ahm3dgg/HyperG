@@ -5,7 +5,7 @@
 #include <ntddk.h>
 #include <intrin.h>
 
-bool VmExitHandler::EptViolation(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
+bool VmExitHandler::EptViolation(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	UNREFERENCED_PARAMETER(GuestContext);
 
@@ -16,10 +16,11 @@ bool VmExitHandler::EptViolation(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
 	INV_EPT_DESCRIPTOR invept_desc = {};
 	AsmInvept(InvEptType::GlobalInvalidation, &invept_desc);
 
+	*AdvanceRip = false;
 	return true;
 }
 
-bool VmExitHandler::Cpuid(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
+bool VmExitHandler::Cpuid(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	UNREFERENCED_PARAMETER(Vcpu);
 
@@ -36,10 +37,11 @@ bool VmExitHandler::Cpuid(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
 	GuestContext->GpRegisters->Rcx = cpu_info[2];
 	GuestContext->GpRegisters->Rdx = cpu_info[3];
 	
+	*AdvanceRip = true;
 	return true;
 }
 
-bool VmExitHandler::Vmcall(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
+bool VmExitHandler::Vmcall(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	auto vm_exit_instr = AsmVmRead(VmcsField::GuestRip);
 	auto vm_exit_instr_len = AsmVmRead(VmcsField::VmExitInstructionLen);
@@ -73,6 +75,7 @@ bool VmExitHandler::Vmcall(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
 		*reinterpret_cast<PVCPU*>(GuestContext->GpRegisters->Rdx) = Vcpu;
 		GuestContext->GpRegisters->Rdx = AsmVmRead(VmcsField::GuestRsp);
 		
+		*AdvanceRip = true;
 		return false;
 	}
 
@@ -81,10 +84,11 @@ bool VmExitHandler::Vmcall(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
 		Logger::LogAndPause("Unrecognized Hypercall\n");
 	}
 
+	*AdvanceRip = true;
 	return true;
 }
 
-bool VmExitHandler::ExceptionOrNmi(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
+bool VmExitHandler::ExceptionOrNmi(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	UNREFERENCED_PARAMETER(Vcpu);
 	UNREFERENCED_PARAMETER(GuestContext);
@@ -98,14 +102,17 @@ bool VmExitHandler::ExceptionOrNmi(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
 
 		if (vector == InterruptVector::BreakpointException)
 		{
-
+			Logger::Log("int3\n");
+			AsmVmWrite(VmcsField::VmEntryIntrInfoField, interrupt_info.Value);
+			AsmVmWrite(VmcsField::VmEntryInstructionLen, AsmVmRead(VmcsField::VmExitInstructionLen));
 		}
 	}
 
+	*AdvanceRip = false;
 	return true;
 }
 
-bool VmExitHandler::XSETBV(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
+bool VmExitHandler::XSETBV(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	UNREFERENCED_PARAMETER(Vcpu);
 
@@ -114,14 +121,27 @@ bool VmExitHandler::XSETBV(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
 		GuestContext->GpRegisters->Rdx << 32 | GuestContext->GpRegisters->Rax
 	);
 
+	*AdvanceRip = true;
 	return true;
 }
 
-bool VmExitHandler::INVD(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
+bool VmExitHandler::WBINVD(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	UNREFERENCED_PARAMETER(Vcpu);
 	UNREFERENCED_PARAMETER(GuestContext);
 
 	AsmWbinvd();
+
+	*AdvanceRip = true;
 	return true;
+}
+
+bool VmExitHandler::Default(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
+{
+	UNREFERENCED_PARAMETER(Vcpu);
+	UNREFERENCED_PARAMETER(GuestContext);
+
+	Logger::LogAndPause("Unhandled VM-Exit Reason\n");
+	*AdvanceRip = false;
+	return false;
 }

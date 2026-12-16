@@ -668,7 +668,7 @@ enum class InvEptType : u32
 	GlobalInvalidation = 2,
 };
 
-typedef struct _VM_EXIT_INTERRUPT_INFO
+typedef union _VM_EXIT_INTERRUPT_INFO
 {
 	u32 Value;
 
