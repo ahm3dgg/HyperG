@@ -13,3 +13,8 @@ namespace Parallel
 {
 	NTSTATUS Distribute(NTSTATUS(*CallBackRoutine)(void*), void* Context);
 }
+
+namespace Ntos
+{
+	PVOID GetSystemRoutine(const wchar_t* RoutineName);
+}

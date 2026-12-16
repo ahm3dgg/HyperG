@@ -166,9 +166,8 @@ EptBuild(PVCPU VCPU, PEPT_COMMON_ENTRY Table, usize TableLevel, u64 PhysicalAddr
 	}
 }
 
-
 PEPT_PTE
-EptGetEntry(PVCPU VCPU, u64 GuestPhysicalAddress)
+EptGetPte(PVCPU VCPU, u64 GuestPhysicalAddress)
 {
 	auto pml4 = VCPU->pml4;
 
@@ -188,7 +187,6 @@ EptGetEntry(PVCPU VCPU, u64 GuestPhysicalAddress)
 
 	return &pt[gpa._4KB.PageTableIndex];
 }
-
 
 void
 EptFree(PEPT_COMMON_ENTRY Table, u64 TableLevel)

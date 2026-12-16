@@ -1,9 +1,13 @@
-#include <ntddk.h>
+#include "ntos.hpp"
 
 #include "Utils.hpp"
 #include "Vmm.hpp"
 #include "Logger.hpp"
 #include "AsmRoutines.hpp"
+
+#include "Ept.hpp"
+#include "EptHooks.hpp"
+#include "HookHandlers.hpp"
 
 VOID
 DriverUnload(PDRIVER_OBJECT DriverObject)
@@ -13,7 +17,7 @@ DriverUnload(PDRIVER_OBJECT DriverObject)
 	Parallel::Distribute(VmStop, nullptr);
 }
 
-NTSTATUS 
+NTSTATUS
 DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 {
 	UNREFERENCED_PARAMETER(DriverObject);
@@ -21,29 +25,134 @@ DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 
 	DriverObject->DriverUnload = DriverUnload;
 
-	Logger::Log("HyperG Loaded.\n");
+	Logger::LogAndPause("HyperG Loaded.\n");
 
-	VmmOverrideVmExitHandler(VmxExitReason::Cpuid, 
-	[](PVCPU VCpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip) -> bool 
+	VmmOverrideVmExitHandler(
+		VmxExitReason::EptViolation,
+		[](PVCPU VCpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip) -> bool
+		{
+			UNREFERENCED_PARAMETER(GuestContext);
+
+			EPT_EXIT_QUALIFICATION ept_exit_qual{ AsmVmRead(VmcsField::ExitQualification) };
+			GUEST_PHYSICAL_ADDRESS fault_pa{ AsmVmRead(VmcsField::GuestPhysicalAddress) };
+
+			if (ept_exit_qual.Readable || ept_exit_qual.Writeable || ept_exit_qual.Executable)
+			{
+				if (ept_exit_qual.CausedByTranslation)
+				{
+					bool read_failure = ept_exit_qual.Read && !ept_exit_qual.Readable;
+					bool write_failure = ept_exit_qual.Write && !ept_exit_qual.Writeable;
+
+					if (read_failure || write_failure)
+					{
+						auto hook = EptGetHookEntryByPhysical(fault_pa.Value);
+
+						if (hook)
+						{
+							auto epte = EptGetPte(VCpu, hook->PagePhysical);
+
+							epte->Read = 1;
+							epte->Write = 1;
+							epte->PageFrameNumber = hook->PagePhysical >> PAGE_SHIFT;
+
+							VCpu->SteppedHook = hook;
+							VmmEnableMTF();
+						}
+					}
+				}
+			}
+
+			else
+			{
+				EptBuild(VCpu, reinterpret_cast<PEPT_COMMON_ENTRY>(VCpu->pml4), 4, fault_pa.Value);
+			}
+
+			INV_EPT_DESCRIPTOR invept_desc = {};
+			AsmInvept(InvEptType::GlobalInvalidation, &invept_desc);
+
+			*AdvanceRip = false;
+			return true;
+		}
+	);
+
+	VmmOverrideVmExitHandler(
+		VmxExitReason::MonitorTrapFlag,
+		[](PVCPU VCpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip) -> bool
+		{
+			UNREFERENCED_PARAMETER(GuestContext);
+
+			auto hook = VCpu->SteppedHook;
+
+			if (hook)
+			{
+				auto epte = EptGetPte(VCpu, hook->PagePhysical);
+
+				epte->Read = 0;
+				epte->Write = 0;
+				epte->PageFrameNumber = TranslationUtils::VirtualToPhysical(hook->ExecPage) >> PAGE_SHIFT;
+
+				VCpu->SteppedHook = nullptr;
+
+				INV_EPT_DESCRIPTOR invept_desc = {};
+				AsmInvept(InvEptType::GlobalInvalidation, &invept_desc);
+			}
+
+			VmmDisableMTF();
+
+			*AdvanceRip = false;
+			return true;
+		}
+	);
+
+	VmmOverrideVmExitHandler(
+		VmxExitReason::ExceptionOrNmi,
+		[](PVCPU VCpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip) -> bool
+		{
+			UNREFERENCED_PARAMETER(VCpu);
+			UNREFERENCED_PARAMETER(GuestContext);
+
+			VM_EXIT_INTERRUPT_INFO interrupt_info = { static_cast<u32>(AsmVmRead(VmcsField::VmExitIntrInfo)) };
+			auto interrupt_type = static_cast<InterruptType>(interrupt_info.InterruptType);
+
+			if (interrupt_type == InterruptType::SoftwareException)
+			{
+				auto vector = static_cast<InterruptVector>(interrupt_info.Vector);
+
+				if (vector == InterruptVector::BreakpointException)
+				{
+					auto ept_hook_entry = EptGetHookEntryByAddress((PVOID)GuestContext->Rip);
+
+					if (ept_hook_entry)
+					{
+						AsmVmWrite(VmcsField::GuestRip, (usize)ept_hook_entry->Handler);
+					}
+
+					else
+					{
+						AsmVmWrite(VmcsField::VmEntryIntrInfoField, interrupt_info.Value);
+						AsmVmWrite(VmcsField::VmEntryInstructionLen, AsmVmRead(VmcsField::VmExitInstructionLen));
+					}
+				}
+			}
+
+			*AdvanceRip = false;
+			return true;
+		}
+	);
+
+	VmmRegisterVmLaunchPreCallback(
+		[](PVCPU vcpu) -> void
+		{
+			EptApplyHooks(vcpu);
+		}
+	);
+
+	gSystemCr3 = AsmReadCr3();
+
+	if (!EptNewHook(Ntos::GetSystemRoutine(L"ZwQueryInformationProcess"), Hooks::HZwQueryInformationProcess))
 	{
-		UNREFERENCED_PARAMETER(VCpu);
-
-		u32 cpu_info[4];
-
-		AsmCpuid(
-			cpu_info,
-			static_cast<int>(GuestContext->GpRegisters->Rax),
-			static_cast<int>(GuestContext->GpRegisters->Rcx)
-		);
-
-		GuestContext->GpRegisters->Rax = cpu_info[0];
-		GuestContext->GpRegisters->Rbx = cpu_info[1];
-		GuestContext->GpRegisters->Rcx = cpu_info[2];
-		GuestContext->GpRegisters->Rdx = cpu_info[3];
-
-		*AdvanceRip = true;
-		return true;
-	});
+		return STATUS_UNSUCCESSFUL;
+	}
 
 	Parallel::Distribute(VmStart, nullptr);
 

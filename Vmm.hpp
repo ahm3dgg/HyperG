@@ -21,13 +21,14 @@ typedef struct _GUEST_GP_REGISTER_CONTEXT
 	u64 Rdx;
 	u64 Rcx;
 	u64 Rax;
-} GUEST_GP_REGISTER_CONTEXT, *PGUEST_GP_REGISTER_CONTEXT;
+} GUEST_GP_REGISTER_CONTEXT, * PGUEST_GP_REGISTER_CONTEXT;
 
 typedef struct _GUEST_CONTEXT
 {
 	PGUEST_GP_REGISTER_CONTEXT GpRegisters;
 	RFLAGS Rflags;
-} GUEST_CONTEXT, *PGUEST_CONTEXT;
+	u64 Rip;
+} GUEST_CONTEXT, * PGUEST_CONTEXT;
 
 typedef struct _ADDRESS
 {
@@ -40,26 +41,39 @@ typedef struct _VCPU
 	ADDRESS Vmxon;
 	ADDRESS Vmcs;
 	PEPT_EPML4E pml4;
+	struct _HOOKED_FUNCTION_ENTRY* SteppedHook;
 }VCPU, * PVCPU;
 
-enum class HypercallNumber : u32 
+extern u64 gSystemCr3;
+
+enum class HypercallNumber : u32
 {
 	StopVmm = 0
 };
 
-NTSTATUS 
+NTSTATUS
 VmStart(PVOID Context);
 
-NTSTATUS 
+NTSTATUS
 VmStop(PVOID Context);
 
 extern "C"
 bool VmmExitHandler(void* InitialRsp);
 
-void 
+void
 VmmDisableVmx();
 
-using VmxExitHandler = bool(*)(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip);
+using TVmExitHandler = bool(*)(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip);
+using TVmLaunchPreCallback = void(*)(PVCPU VCpu);
 
 void
-VmmOverrideVmExitHandler(VmxExitReason VmExitReason, VmxExitHandler Handler);
+VmmOverrideVmExitHandler(VmxExitReason VmExitReason, TVmExitHandler Handler);
+
+void
+VmmRegisterVmLaunchPreCallback(TVmLaunchPreCallback VmLaunchPreCallback);
+
+void
+VmmEnableMTF();
+
+void
+VmmDisableMTF();

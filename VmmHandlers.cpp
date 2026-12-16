@@ -25,10 +25,10 @@ bool VmExitHandler::Cpuid(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* Advance
 	UNREFERENCED_PARAMETER(Vcpu);
 
 	u32 cpu_info[4];
-	
+
 	AsmCpuid(
-		cpu_info, 
-		static_cast<int>(GuestContext->GpRegisters->Rax), 
+		cpu_info,
+		static_cast<int>(GuestContext->GpRegisters->Rax),
 		static_cast<int>(GuestContext->GpRegisters->Rcx)
 	);
 
@@ -36,7 +36,7 @@ bool VmExitHandler::Cpuid(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* Advance
 	GuestContext->GpRegisters->Rbx = cpu_info[1];
 	GuestContext->GpRegisters->Rcx = cpu_info[2];
 	GuestContext->GpRegisters->Rdx = cpu_info[3];
-	
+
 	*AdvanceRip = true;
 	return true;
 }
@@ -48,7 +48,9 @@ bool VmExitHandler::Vmcall(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* Advanc
 
 	auto hypercall_number = static_cast<HypercallNumber>(GuestContext->GpRegisters->Rcx);
 
-	if (hypercall_number == HypercallNumber::StopVmm)
+	bool from_kernel = (AsmVmRead(VmcsField::GuestCsSelector) & 3) == 0;
+
+	if (from_kernel && hypercall_number == HypercallNumber::StopVmm)
 	{
 		auto gdt_base = AsmVmRead(VmcsField::GuestGdtrBase);
 		auto gdt_limit = AsmVmRead(VmcsField::GuestGdtrLimit);
@@ -74,17 +76,16 @@ bool VmExitHandler::Vmcall(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* Advanc
 		GuestContext->GpRegisters->Rcx = vm_exit_instr + vm_exit_instr_len;
 		*reinterpret_cast<PVCPU*>(GuestContext->GpRegisters->Rdx) = Vcpu;
 		GuestContext->GpRegisters->Rdx = AsmVmRead(VmcsField::GuestRsp);
-		
+
+		AsmWriteCr3(AsmVmRead(VmcsField::GuestCr3));
+
 		*AdvanceRip = true;
 		return false;
 	}
 
-	else
-	{
-		Logger::LogAndPause("Unrecognized Hypercall\n");
-	}
+	AsmVmWrite(VmcsField::VmEntryIntrInfoField, 0x80000306);
 
-	*AdvanceRip = true;
+	*AdvanceRip = false;
 	return true;
 }
 
@@ -102,7 +103,6 @@ bool VmExitHandler::ExceptionOrNmi(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool
 
 		if (vector == InterruptVector::BreakpointException)
 		{
-			Logger::Log("int3\n");
 			AsmVmWrite(VmcsField::VmEntryIntrInfoField, interrupt_info.Value);
 			AsmVmWrite(VmcsField::VmEntryInstructionLen, AsmVmRead(VmcsField::VmExitInstructionLen));
 		}

@@ -1,13 +1,14 @@
 #pragma once
 
-#include <ntddk.h>
+#include "Vmm.hpp"
+#include "Ept.hpp"
 
 typedef struct _HOOKED_FUNCTION_ENTRY
 {
 	LIST_ENTRY HookedFunctionListEntry;
 	PVOID Function;
 	PVOID Handler;
-	PVOID RWPage;
+	u64 PagePhysical;
 	PVOID ExecPage;
 	PVOID Original;
 } HOOKED_FUNCTION_ENTRY, * PHOOKED_FUNCTION_ENTRY;
@@ -16,4 +17,13 @@ PHOOKED_FUNCTION_ENTRY
 EptNewHook(PVOID Target, PVOID Handler);
 
 PHOOKED_FUNCTION_ENTRY
-EptHookGetEntry(PVOID Target);
+EptGetHookEntryByPage(PVOID Target);
+
+PHOOKED_FUNCTION_ENTRY
+EptGetHookEntryByAddress(PVOID Target);
+
+PHOOKED_FUNCTION_ENTRY
+EptGetHookEntryByPhysical(u64 PhysicalAddress);
+
+void
+EptApplyHooks(PVCPU VCpu);

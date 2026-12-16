@@ -106,6 +106,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Ept.cpp" />
+    <ClCompile Include="HookHandlers.cpp" />
     <ClCompile Include="Mtrrs.cpp" />
     <ClCompile Include="Utils.cpp" />
     <ClCompile Include="EptHooks.cpp" />
@@ -117,7 +118,9 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Ept.hpp" />
+    <ClInclude Include="HookHandlers.hpp" />
     <ClInclude Include="Mtrrs.hpp" />
+    <ClInclude Include="ntos.hpp" />
     <ClInclude Include="Utils.hpp" />
     <ClInclude Include="AsmRoutines.hpp" />
     <ClInclude Include="EptHooks.hpp" />

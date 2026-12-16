@@ -9,24 +9,23 @@
 #include "Mtrrs.hpp"
 #include "Ept.hpp"
 
-FORCEINLINE constexpr PHYSICAL_ADDRESS MaxPhysicalAddress() { PHYSICAL_ADDRESS pa = {}; pa.QuadPart = ~0ULL; return pa; };
-constexpr u64 VmmStackSize = 0x6000;
+constexpr u64 VmExitReasonsCount = 86;
 
 struct VmxExitTable
 {
-	VmxExitHandler Handlers[85];
+	TVmExitHandler Handlers[VmExitReasonsCount];
 
-	constexpr auto operator[](usize Index) -> VmxExitHandler&
+	constexpr auto operator[](usize Index) -> TVmExitHandler&
 	{
 		return Handlers[Index];
 	}
 
-	constexpr auto operator[](VmxExitReason VmExitReason) -> VmxExitHandler&
+	constexpr auto operator[](VmxExitReason VmExitReason) -> TVmExitHandler&
 	{
 		return Handlers[static_cast<usize>(VmExitReason)];
 	}
 
-	constexpr auto operator[](VmxExitReason VmExitReason) const -> const VmxExitHandler&
+	constexpr auto operator[](VmxExitReason VmExitReason) const -> const TVmExitHandler&
 	{
 		return Handlers[static_cast<usize>(VmExitReason)];
 	}
@@ -36,7 +35,7 @@ static constexpr VmxExitTable BuildVmxExitTable()
 {
 	VmxExitTable VmExitTable{};
 
-	for (usize i = 0; i < 85; i++)
+	for (usize i = 0; i < VmExitReasonsCount; i++)
 	{
 		VmExitTable[i] = VmExitHandler::Default;
 	}
@@ -53,10 +52,16 @@ static constexpr VmxExitTable BuildVmxExitTable()
 
 static constinit VmxExitTable VmxExitHandlers = BuildVmxExitTable();
 
+FORCEINLINE constexpr PHYSICAL_ADDRESS MaxPhysicalAddress() { PHYSICAL_ADDRESS pa = {}; pa.QuadPart = ~0ULL; return pa; };
+constexpr u64 VmmStackSize = 0x6000;
+
+static TVmLaunchPreCallback gVmLaunchPreCallback;
+u64 gSystemCr3;
+
 static void
 VmmEnableVmx(PVCPU Vcpu)
 {
-	IA32_VMX_BASIC vmx_basic = { AsmReadMsr(Msr::Ia32VmxBasic)};
+	IA32_VMX_BASIC vmx_basic = { AsmReadMsr(Msr::Ia32VmxBasic) };
 
 	auto vmcs =
 		MmAllocateContiguousMemory(vmx_basic.RegionSize, MaxPhysicalAddress());
@@ -78,7 +83,7 @@ VmmEnableVmx(PVCPU Vcpu)
 
 	RtlSecureZeroMemory(vmcs, vmx_basic.RegionSize);
 	RtlSecureZeroMemory(vmxon, vmx_basic.RegionSize);
-	
+
 	((PVM_HEADER)vmcs)->Bits.RevisionId = vmx_basic.RevisionId;
 	((PVM_HEADER)vmxon)->Bits.RevisionId = vmx_basic.RevisionId;
 
@@ -93,8 +98,8 @@ VmmEnableVmx(PVCPU Vcpu)
 	auto cr0_ds_mask = AsmReadMsr(Msr::Ia32VmxCr0Fixed1);
 	auto cr4_ds_mask = AsmReadMsr(Msr::Ia32VmxCr4Fixed1);
 
-	CR0 cr0 { AsmReadCr0() };
-	CR4 cr4 { AsmReadCr4() };
+	CR0 cr0{ AsmReadCr0() };
+	CR4 cr4{ AsmReadCr4() };
 
 	cr0.Value = (cr0.Value | cr0_en_mask) & cr0_ds_mask;
 	cr4.Value = (cr4.Value | cr4_en_mask) & cr4_ds_mask;
@@ -103,8 +108,8 @@ VmmEnableVmx(PVCPU Vcpu)
 	AsmWriteCr0(cr0.Value);
 	AsmWriteCr4(cr4.Value);
 
-	IA32_FEATURE_CONTROL feature_control { AsmReadMsr(Msr::Ia32FeatureControl) };
-		
+	IA32_FEATURE_CONTROL feature_control{ AsmReadMsr(Msr::Ia32FeatureControl) };
+
 	if (!feature_control.Lock)
 	{
 		feature_control.Lock = 1;
@@ -123,7 +128,7 @@ VmmInitializeVm(usize GuestRip, usize GuestRsp)
 		Logger::Log("Failed to allocate VCPU, short on non-paged pool memory.\n");
 		return;
 	}
-	
+
 	RtlSecureZeroMemory(vcpu, sizeof(VCPU));
 
 	MtrrsCollect();
@@ -159,7 +164,7 @@ VmmInitializeVm(usize GuestRip, usize GuestRsp)
 		ept_ptr.PageWalkLength = 3;
 		ept_ptr.Type = MtrrDefaultMemoryType();
 		ept_ptr.PageFrameNumber = TranslationUtils::VirtualToPhysical(vcpu->pml4) >> PAGE_SHIFT;
-		
+
 		AsmVmWrite(VmcsField::EptPointer, ept_ptr.Value);
 		AsmVmWrite(VmcsField::VirtualProcessorId, 1);
 	}
@@ -245,13 +250,13 @@ VmmInitializeVm(usize GuestRip, usize GuestRsp)
 	// Host-state Area
 	{
 		AsmVmWrite(VmcsField::HostCr0, AsmReadCr0());
-		AsmVmWrite(VmcsField::HostCr3, AsmReadCr3());
+		AsmVmWrite(VmcsField::HostCr3, gSystemCr3);
 		AsmVmWrite(VmcsField::HostCr4, AsmReadCr4());
 
 		auto vmm_stack = MmAllocateContiguousMemory(VmmStackSize, MaxPhysicalAddress());
 		auto vmm_stack_base = reinterpret_cast<usize>(vmm_stack) + VmmStackSize;
 		RtlSecureZeroMemory(vmm_stack, VmmStackSize);
-		
+
 		auto pvcpu =
 			reinterpret_cast<PVCPU*>(
 				reinterpret_cast<usize>(vmm_stack_base) - sizeof(usize)
@@ -293,7 +298,7 @@ VmmInitializeVm(usize GuestRip, usize GuestRsp)
 			Value &= (msr_value >> 32);
 			Value |= (msr_value & 0xff'ff'ff'ff);
 			return Value;
-		};
+			};
 
 		VMX_PRIMARY_CONTROLS vmx_primary_controls = {};
 		vmx_primary_controls.UseMsrBitmaps = true;
@@ -335,6 +340,11 @@ VmmInitializeVm(usize GuestRip, usize GuestRsp)
 	RtlSecureZeroMemory(msr_bitmap, PAGE_SIZE);
 	AsmVmWrite(VmcsField::MsrBitmap, msr_bitmap_physc);
 
+	if (gVmLaunchPreCallback)
+	{
+		gVmLaunchPreCallback(vcpu);
+	}
+
 	AsmVmLaunch();
 }
 
@@ -349,12 +359,13 @@ VmmGetVCPU(PVOID InitialRsp)
 bool
 VmmExitHandler(PVOID InitialRsp)
 {
-	auto vm_exit_reason = static_cast<VmxExitReason>(AsmVmRead(VmcsField::VmExitReason));
+	auto vm_exit_reason = static_cast<VmxExitReason>(AsmVmRead(VmcsField::VmExitReason) & 0xFFFF);
 
-	GUEST_CONTEXT guest_context = 
+	GUEST_CONTEXT guest_context =
 	{
 		reinterpret_cast<PGUEST_GP_REGISTER_CONTEXT>(InitialRsp),
 		{ AsmVmRead(VmcsField::GuestRflags) },
+		AsmVmRead(VmcsField::GuestRip),
 	};
 
 	auto vcpu = VmmGetVCPU(InitialRsp);
@@ -364,9 +375,8 @@ VmmExitHandler(PVOID InitialRsp)
 
 	if (advance_rip)
 	{
-		auto vm_exit_instr = AsmVmRead(VmcsField::GuestRip);
-		auto vm_exit_instr_len = AsmVmRead(VmcsField::VmExitInstructionLen);
-		AsmVmWrite(VmcsField::GuestRip, vm_exit_instr + vm_exit_instr_len);
+		AsmVmWrite(VmcsField::GuestRip,
+			AsmVmRead(VmcsField::GuestRip) + AsmVmRead(VmcsField::VmExitInstructionLen));
 	}
 
 	return vm_continue;
@@ -379,9 +389,28 @@ void VmmDisableVmx()
 	AsmWriteCr4(cr4.Value);
 }
 
-void VmmOverrideVmExitHandler(VmxExitReason VmExitReason, VmxExitHandler Handler)
+void VmmOverrideVmExitHandler(VmxExitReason VmExitReason, TVmExitHandler Handler)
 {
 	VmxExitHandlers[VmExitReason] = Handler;
+}
+
+void VmmRegisterVmLaunchPreCallback(TVmLaunchPreCallback VmLaunchPreCallback)
+{
+	gVmLaunchPreCallback = VmLaunchPreCallback;
+}
+
+void VmmEnableMTF()
+{
+	VMX_PRIMARY_CONTROLS vmx_primary_controls{ static_cast<u32>(AsmVmRead(VmcsField::CpuBasedVmExecControl)) };
+	vmx_primary_controls.MonitorTrapFlag = 1;
+	AsmVmWrite(VmcsField::CpuBasedVmExecControl, vmx_primary_controls.Value);
+}
+
+void VmmDisableMTF()
+{
+	VMX_PRIMARY_CONTROLS vmx_primary_controls{ static_cast<u32>(AsmVmRead(VmcsField::CpuBasedVmExecControl)) };
+	vmx_primary_controls.MonitorTrapFlag = 0;
+	AsmVmWrite(VmcsField::CpuBasedVmExecControl, vmx_primary_controls.Value);
 }
 
 NTSTATUS VmStart(PVOID Context)

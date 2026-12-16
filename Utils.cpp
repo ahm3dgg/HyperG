@@ -48,3 +48,10 @@ NTSTATUS Parallel::Distribute(NTSTATUS(*CallBackRoutine)(void*), void* Context)
 
 	return STATUS_SUCCESS;
 }
+
+PVOID Ntos::GetSystemRoutine(const wchar_t* RoutineName)
+{
+	UNICODE_STRING routine = {};
+	RtlInitUnicodeString(&routine, RoutineName);
+	return MmGetSystemRoutineAddress(&routine);
+}
