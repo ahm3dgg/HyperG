@@ -1,9 +1,9 @@
 # HyperG
 
-HyperG is Simple x64 Intel-VTX Hypervisor, it currently just virtualizes the cpu without
-any fancy features, it doesn't even have EPT yet as I am still in the process of developing it,
-but this is a very basic base that can be used to build upon.
+HyperG is a Simple Intel VT-X Hypervisor Framework with a Goal to Assist with Reverse Engineering and System Debugging.
+It for example has the ability to insert your own VM Exit Handler.
 
-Many of the things here are inspired by HyperPlatform, and sometimes just copied directly into
-the project, HyperPlatform is a great hypervisor to learn from and it implements things the way
-they should be implemented.
+The Motivation for this project came when I decided to build a Time Trave Debugger but for on a System-Level,
+I for sure haven't reached that yet, but I am building the base for it.
+
+I studied and read SimpleVisor and HyperPlatform to learn many things I am doing here.
