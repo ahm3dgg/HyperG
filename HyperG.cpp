@@ -140,19 +140,22 @@ DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 		}
 	);
 
-	VmmRegisterVmLaunchPreCallback(
-		[](PVCPU vcpu) -> void
-		{
-			EptApplyHooks(vcpu);
-		}
-	);
-
 	gSystemCr3 = AsmReadCr3();
 
 	if (!EptNewHook(Ntos::GetSystemRoutine(L"ZwQueryInformationProcess"), Hooks::HZwQueryInformationProcess))
 	{
 		return STATUS_UNSUCCESSFUL;
 	}
+
+	VmmRegisterVmLaunchPreCallback(
+		[](PVCPU vcpu) -> void
+		{
+			AsmVmWrite(VmcsField::ExceptionBitmap, 
+				static_cast<usize>(InterruptVectorMask::BreakpointException));
+
+			EptApplyHooks(vcpu);
+		}
+	);
 
 	Parallel::Distribute(VmStart, nullptr);
 

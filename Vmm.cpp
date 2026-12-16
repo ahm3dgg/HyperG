@@ -330,11 +330,6 @@ VmmInitializeVm(usize GuestRip, usize GuestRsp)
 			AdjustControls(Msr::Ia32VmxTrueExitCtls, vmx_exit_controls.Value));
 	}
 
-	// Exception Bitmaps
-	{
-		AsmVmWrite(VmcsField::ExceptionBitmap, 1ul << static_cast<u32>(InterruptVector::BreakpointException));
-	}
-
 	auto msr_bitmap = MmAllocateContiguousMemory(PAGE_SIZE, MaxPhysicalAddress());
 	auto msr_bitmap_physc = MmGetPhysicalAddress(msr_bitmap).QuadPart;
 	RtlSecureZeroMemory(msr_bitmap, PAGE_SIZE);

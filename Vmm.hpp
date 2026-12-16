@@ -42,7 +42,7 @@ typedef struct _VCPU
 	ADDRESS Vmcs;
 	PEPT_EPML4E pml4;
 	struct _HOOKED_FUNCTION_ENTRY* SteppedHook;
-}VCPU, * PVCPU;
+} VCPU, * PVCPU;
 
 extern u64 gSystemCr3;
 

@@ -720,6 +720,30 @@ enum class InterruptVector
 	VirtualizationException,
 };
 
+enum class InterruptVectorMask
+{
+	DivideErrorException		= 1 << 0,
+	DebugException				= 1 << 1,
+	NmiInterrupt				= 1 << 2,
+	BreakpointException			= 1 << 3,
+	OverflowException			= 1 << 4,
+	BoundRangeExceededException	= 1 << 5,
+	InvalidOpcodeException		= 1 << 6,
+	DeviceNotAvailableException	= 1 << 7,
+	DoubleFaultException		= 1 << 8,
+	CoprocessorSegmentOverrun	= 1 << 9,
+	InvalidTssException			= 1 << 10,
+	SegmentNotPresent			= 1 << 11,
+	StackFaultException			= 1 << 12,
+	GeneralProtectionException	= 1 << 13,
+	PageFaultException			= 1 << 14,
+	x87FpuFloatingPointError	= 1 << 15,
+	AlignmentCheckException		= 1 << 16,
+	MachineCheckException		= 1 << 17,
+	SimdFloatingPointException	= 1 << 18,
+	VirtualizationException		= 1 << 19,
+};
+
 enum class VmxExitReason : u16 
 {
 	ExceptionOrNmi = 0,
