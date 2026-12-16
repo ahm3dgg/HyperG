@@ -1,8 +1,8 @@
-#include "HyperG_Log.hpp"
+#include "Logger.hpp"
 #include <stdarg.h>
 #include <wdm.h>
 
-void Log(const char* Message, ...)
+void Logger::Log(const char* Message, ...)
 {
 	va_list args;
 	va_start(args, Message);
@@ -16,4 +16,10 @@ void Log(const char* Message, ...)
 	);
 
 	va_end(args);
+}
+
+void Logger::LogAndPause(const char* Message, ...)
+{
+	Log(Message);
+	__debugbreak();
 }

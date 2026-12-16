@@ -1,19 +1,17 @@
-#include "HyperG_Segmentation.hpp"
-#include "HyperG_AsmDecls.hpp"
-#include "HyperG_Intrin.hpp"
-#include <intrin.h>
+#include "IA32.hpp"
+#include "AsmRoutines.hpp"
 
 PSEGMENT_DESCRIPTOR GetGdt()
 {
 	DESCRIPTOR_TABLE_REGISTER gdtr = {};
-	AsmReadGDT(&gdtr);
+	AsmReadGDTR(&gdtr);
 	return reinterpret_cast<PSEGMENT_DESCRIPTOR>(gdtr.Base);
 }
 
 DESCRIPTOR_TABLE_REGISTER GetGdtr()
 {
 	DESCRIPTOR_TABLE_REGISTER gdtr = {};
-	AsmReadGDT(&gdtr);
+	AsmReadGDTR(&gdtr);
 	return gdtr;
 }
 
@@ -41,7 +39,7 @@ VMX_SEGMENT_DESCRIPTOR GetSegmentDescriptor(usize SegmentSelector)
 		seg_desc.BaseAddress |= (u64)reinterpret_cast<u32*>(seg)[2] << 32;
 	}
 
-	seg_desc.Limit = SegmentLimit(sel.Value);
+	seg_desc.Limit = AsmSegmentLimit(sel.Value);
 	seg_desc.AccessRights.Value = (AsmLoadAccessRightsByte(sel.Value) >> 8) & 0xF0FF;
 	return seg_desc;
 }

@@ -19,60 +19,75 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="HyperG_Main.cpp">
+    <ClCompile Include="HyperG.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="HyperG_Utils.cpp">
+    <ClCompile Include="Vmm.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="HyperG_VTX.cpp">
+    <ClCompile Include="Logger.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="HyperG_Log.cpp">
+    <ClCompile Include="Segmentation.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="HyperG_Intrin.cpp">
+    <ClCompile Include="EptHooks.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="HyperG_Segmentation.cpp">
+    <ClCompile Include="Utils.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="VmmHandlers.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Ept.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="Mtrrs.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="HyperG_X86Structs.hpp">
+    <ClInclude Include="IA32.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HyperG_Utils.hpp">
+    <ClInclude Include="Types.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HyperG_Types.hpp">
+    <ClInclude Include="Vmm.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HyperG_x86MSRs.hpp">
+    <ClInclude Include="Logger.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HyperG_Vmm.hpp">
+    <ClInclude Include="AsmRoutines.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HyperG_VTX.hpp">
+    <ClInclude Include="Segmentation.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HyperG_Log.hpp">
+    <ClInclude Include="EptHooks.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HyperG_AsmDecls.hpp">
+    <ClInclude Include="Units.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HyperG_Intrin.hpp">
+    <ClInclude Include="Utils.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="HyperG_Segmentation.hpp">
+    <ClInclude Include="VmmHandlers.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Ept.hpp">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="Mtrrs.hpp">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="HyperG_Asm.asm">
+    <MASM Include="AsmRoutines.asm">
       <Filter>Source Files</Filter>
-    </None>
+    </MASM>
   </ItemGroup>
 </Project>

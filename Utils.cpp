@@ -1,8 +1,18 @@
-#include "HyperG_Utils.hpp"
+#include "Utils.hpp"
 
-_Use_decl_annotations_
-NTSTATUS
-UtilForEachProcessor(NTSTATUS(*CallBackRoutine)(PVOID), PVOID Context)
+usize TranslationUtils::VirtualToPhysical(void* VirtualAddress)
+{
+	return MmGetPhysicalAddress(VirtualAddress).QuadPart;
+}
+
+void* TranslationUtils::PhysicalToVirtual(u64 PhysicalAddress)
+{
+	PHYSICAL_ADDRESS physc = {};
+	physc.QuadPart = PhysicalAddress;
+	return MmGetVirtualForPhysical(physc);
+}
+
+NTSTATUS Parallel::Distribute(NTSTATUS(*CallBackRoutine)(void*), void* Context)
 {
 	PAGED_CODE();
 
@@ -37,18 +47,4 @@ UtilForEachProcessor(NTSTATUS(*CallBackRoutine)(PVOID), PVOID Context)
 	}
 
 	return STATUS_SUCCESS;
-}
-
-u64
-UtilVirtualToPhysical(void* VirtualAddress)
-{
-	return MmGetPhysicalAddress(VirtualAddress).QuadPart;
-}
-
-PVOID
-UtilPhysicalToVirtual(u64 PhysicalAddress)
-{
-	PHYSICAL_ADDRESS pa {};
-	pa.QuadPart = PhysicalAddress;
-	return MmGetVirtualForPhysical(pa);
 }

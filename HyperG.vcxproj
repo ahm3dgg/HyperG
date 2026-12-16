@@ -34,6 +34,7 @@
     <PlatformToolset>WindowsKernelModeDriver10.0</PlatformToolset>
     <ConfigurationType>Driver</ConfigurationType>
     <DriverType>WDM</DriverType>
+    <Driver_SpectreMitigation>Spectre</Driver_SpectreMitigation>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
     <TargetVersion>Windows10</TargetVersion>
@@ -81,41 +82,53 @@
     </DriverSign>
     <Link>
       <EntryPointSymbol>DriverEntry</EntryPointSymbol>
+      <AdditionalDependencies>C:\Zydis\Libs\DebugX64Kernel\Zycore.lib;C:\Zydis\Libs\DebugX64Kernel\Zydis.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <ClCompile>
       <TreatWarningAsError>false</TreatWarningAsError>
+      <AdditionalIncludeDirectories>C:\Zydis\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>ZYDIS_STATIC_BUILD;ZYCORE_STATIC_BUILD;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <DisableSpecificWarnings>4996;4392;%(DisableSpecificWarnings)</DisableSpecificWarnings>
     </ClCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
     <DriverSign>
       <FileDigestAlgorithm>sha256</FileDigestAlgorithm>
     </DriverSign>
+    <Link>
+      <AdditionalDependencies>C:\Zydis\Libs\ReleaseX64Kernel\Zycore.lib;C:\Zydis\Libs\ReleaseX64Kernel\Zydis.lib;%(AdditionalDependencies);$(KernelBufferOverflowLib);$(DDK_LIB_PATH)ntoskrnl.lib;$(DDK_LIB_PATH)hal.lib;$(DDK_LIB_PATH)wmilib.lib</AdditionalDependencies>
+    </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
     <FilesToPackage Include="$(TargetPath)" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="HyperG_Intrin.cpp" />
-    <ClCompile Include="HyperG_Log.cpp" />
-    <ClCompile Include="HyperG_Main.cpp" />
-    <ClCompile Include="HyperG_Segmentation.cpp" />
-    <ClCompile Include="HyperG_Utils.cpp" />
-    <ClCompile Include="HyperG_VTX.cpp" />
+    <ClCompile Include="Ept.cpp" />
+    <ClCompile Include="Mtrrs.cpp" />
+    <ClCompile Include="Utils.cpp" />
+    <ClCompile Include="EptHooks.cpp" />
+    <ClCompile Include="Logger.cpp" />
+    <ClCompile Include="HyperG.cpp" />
+    <ClCompile Include="Segmentation.cpp" />
+    <ClCompile Include="Vmm.cpp" />
+    <ClCompile Include="VmmHandlers.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="HyperG_AsmDecls.hpp" />
-    <ClInclude Include="HyperG_Intrin.hpp" />
-    <ClInclude Include="HyperG_Log.hpp" />
-    <ClInclude Include="HyperG_Segmentation.hpp" />
-    <ClInclude Include="HyperG_Types.hpp" />
-    <ClInclude Include="HyperG_Utils.hpp" />
-    <ClInclude Include="HyperG_Vmm.hpp" />
-    <ClInclude Include="HyperG_VTX.hpp" />
-    <ClInclude Include="HyperG_X86Structs.hpp" />
-    <ClInclude Include="HyperG_x86MSRs.hpp" />
+    <ClInclude Include="Ept.hpp" />
+    <ClInclude Include="Mtrrs.hpp" />
+    <ClInclude Include="Utils.hpp" />
+    <ClInclude Include="AsmRoutines.hpp" />
+    <ClInclude Include="EptHooks.hpp" />
+    <ClInclude Include="Logger.hpp" />
+    <ClInclude Include="Segmentation.hpp" />
+    <ClInclude Include="Types.hpp" />
+    <ClInclude Include="Vmm.hpp" />
+    <ClInclude Include="IA32.hpp" />
+    <ClInclude Include="Units.hpp" />
+    <ClInclude Include="VmmHandlers.hpp" />
   </ItemGroup>
   <ItemGroup>
-    <MASM Include="HyperG_Asm.asm" />
+    <MASM Include="AsmRoutines.asm" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />
