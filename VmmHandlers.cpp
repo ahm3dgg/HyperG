@@ -70,11 +70,8 @@ bool VmExitHandler::Vmcall(PVCPU Vcpu, PGUEST_CONTEXT GuestContext)
 
 		GuestContext->GpRegisters->Rax = GuestContext->Rflags.Value;
 		GuestContext->GpRegisters->Rcx = vm_exit_instr + vm_exit_instr_len;
+		*reinterpret_cast<PVCPU*>(GuestContext->GpRegisters->Rdx) = Vcpu;
 		GuestContext->GpRegisters->Rdx = AsmVmRead(VmcsField::GuestRsp);
-
-		EptFree(reinterpret_cast<PEPT_COMMON_ENTRY>(Vcpu->pml4), 4);
-
-		ExFreePool(Vcpu);
 		
 		return false;
 	}

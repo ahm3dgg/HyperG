@@ -372,8 +372,15 @@ NTSTATUS VmStop(PVOID Context)
 {
 	UNREFERENCED_PARAMETER(Context);
 
-	AsmVmCall(static_cast<u32>(HypercallNumber::StopVmm), nullptr);
+	PVCPU vcpu = nullptr;
+	AsmVmCall(static_cast<u32>(HypercallNumber::StopVmm), &vcpu);
 	VmmDisableVmx();
+
+	if (vcpu)
+	{
+		EptFree(reinterpret_cast<PEPT_COMMON_ENTRY>(vcpu->pml4), 4);
+		ExFreePool(vcpu);
+	}
 
 	return STATUS_SUCCESS;
 }
