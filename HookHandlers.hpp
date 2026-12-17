@@ -53,6 +53,25 @@ namespace Hooks
 		}
 	};
 
+	template <auto Monitor, typename Sig = decltype(Monitor)>
+	struct ResultThunk;
+
+	template <auto Monitor, typename MonitorRet, typename R, typename... A>
+	struct ResultThunk<Monitor, MonitorRet(*)(R, A...)>
+	{
+		static inline void* Target = nullptr;
+
+		static NoRef<R> Call(NoRef<A>... args)
+		{
+			auto original = reinterpret_cast<NoRef<R>(*)(NoRef<A>...)>(
+				EptGetHookEntryByAddress(Target)->Original);
+
+			NoRef<R> result = original(args...);
+			Monitor(result, args...);
+			return result;
+		}
+	};
+
 	template <When W, auto Monitor>
 	auto Make(const wchar_t* TargetName)
 	{
@@ -63,6 +82,12 @@ namespace Hooks
 	template <auto M> auto HookPreCall(const wchar_t* n) { return Make<When::Pre, M>(n); }
 	template <auto M> auto HookPostCall(const wchar_t* n) { return Make<When::Post, M>(n); }
 	template <auto M> auto HookReplace(const wchar_t* n) { return Make<When::Replace, M>(n); }
+
+	template <auto M> auto HookPostResult(const wchar_t* n)
+	{
+		ResultThunk<M>::Target = Ntos::GetSystemRoutine(n);
+		return &ResultThunk<M>::Call;
+	}
 
 	NTSTATUS
 	ZwQueryInformationProcess(
