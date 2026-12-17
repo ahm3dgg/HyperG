@@ -47,15 +47,18 @@ for EPT Hooks you can do a pre-call, post-call or complete replacement, for inst
 	}
 ```
 
-want to alter an argument ? attach a reference to it !
+By default hooks will return the original function return value,
+but want to alter an argument and alter the function return value ? attach references and use `Hooks::PostResult` !
 
 ```cpp
 	NTSTATUS Hooks::PsSetCreateProcessNotifyRoutineEx(
+	   NTSTATUS&						  NtStatus,
 	   PCREATE_PROCESS_NOTIFY_ROUTINE_EX& NotifyRoutine,
-	   BOOLEAN                           Remove)
+	   BOOLEAN                            Remove)
 	{
 		NotifyRoutine = FakeNotifyRoutine;
-		return STATUS_SUCCESS;
+		NtStatus = STATUS_SUCCESS;
+		return NtStatus;		// just required to match the function prototype.
 	}
 ```
 
