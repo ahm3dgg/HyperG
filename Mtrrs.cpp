@@ -10,7 +10,7 @@ void MtrrsCollect()
 	Mtrrs = (PMTRR)ExAllocatePool(NonPagedPool, sizeof(MTRR) * mtrr_cap.VarCnt);
 	MtrrCount = mtrr_cap.VarCnt;
 
-	RtlSecureZeroMemory(Mtrrs, mtrr_cap.VarCnt);
+	RtlSecureZeroMemory(Mtrrs, sizeof(MTRR) * mtrr_cap.VarCnt);
 
 	for (u64 i = 0; i < mtrr_cap.VarCnt; i++)
 	{

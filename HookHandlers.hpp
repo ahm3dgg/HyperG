@@ -8,6 +8,10 @@ namespace Hooks
 	template <typename T> constexpr bool IsVoid = false;
 	template <>           constexpr bool IsVoid<void> = true;
 
+	template <typename T> struct NoRefT { using Type = T; };
+	template <typename T> struct NoRefT<T&> { using Type = T; };
+	template <typename T> using  NoRef = typename NoRefT<T>::Type;
+
 	enum class When { Pre, Post, Replace };
 
 	template <When W, auto Monitor, typename Sig = decltype(Monitor)>
@@ -18,7 +22,7 @@ namespace Hooks
 	{
 		static inline void* Target = nullptr;
 
-		static R Call(A... args)
+		static R Call(NoRef<A>... args)
 		{
 			if constexpr (W == When::Replace)
 			{
@@ -26,7 +30,7 @@ namespace Hooks
 			}
 			else
 			{
-				auto original = reinterpret_cast<R(*)(A...)>(
+				auto original = reinterpret_cast<R(*)(NoRef<A>...)>(
 					EptGetHookEntryByAddress(Target)->Original);
 
 				if constexpr (W == When::Pre)
