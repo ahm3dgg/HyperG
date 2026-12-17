@@ -5,7 +5,7 @@
 #include <ntddk.h>
 #include <intrin.h>
 
-bool VmExitHandler::EptViolation(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
+bool VmxExitHandler::EptViolation(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	UNREFERENCED_PARAMETER(GuestContext);
 
@@ -20,7 +20,7 @@ bool VmExitHandler::EptViolation(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* 
 	return true;
 }
 
-bool VmExitHandler::Cpuid(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
+bool VmxExitHandler::Cpuid(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	UNREFERENCED_PARAMETER(Vcpu);
 
@@ -41,7 +41,7 @@ bool VmExitHandler::Cpuid(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* Advance
 	return true;
 }
 
-bool VmExitHandler::Vmcall(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
+bool VmxExitHandler::Vmcall(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	auto vm_exit_instr = AsmVmRead(VmcsField::GuestRip);
 	auto vm_exit_instr_len = AsmVmRead(VmcsField::VmExitInstructionLen);
@@ -89,7 +89,7 @@ bool VmExitHandler::Vmcall(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* Advanc
 	return true;
 }
 
-bool VmExitHandler::ExceptionOrNmi(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
+bool VmxExitHandler::ExceptionOrNmi(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	UNREFERENCED_PARAMETER(Vcpu);
 	UNREFERENCED_PARAMETER(GuestContext);
@@ -112,7 +112,7 @@ bool VmExitHandler::ExceptionOrNmi(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool
 	return true;
 }
 
-bool VmExitHandler::XSETBV(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
+bool VmxExitHandler::XSETBV(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	UNREFERENCED_PARAMETER(Vcpu);
 
@@ -125,7 +125,7 @@ bool VmExitHandler::XSETBV(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* Advanc
 	return true;
 }
 
-bool VmExitHandler::WBINVD(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
+bool VmxExitHandler::WBINVD(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	UNREFERENCED_PARAMETER(Vcpu);
 	UNREFERENCED_PARAMETER(GuestContext);
@@ -136,7 +136,7 @@ bool VmExitHandler::WBINVD(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* Advanc
 	return true;
 }
 
-bool VmExitHandler::Default(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
+bool VmxExitHandler::Default(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip)
 {
 	UNREFERENCED_PARAMETER(Vcpu);
 	UNREFERENCED_PARAMETER(GuestContext);

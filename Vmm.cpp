@@ -33,21 +33,21 @@ struct VmxExitTable
  
 static constexpr VmxExitTable BuildVmxExitTable()
 {
-	VmxExitTable VmExitTable{};
+	VmxExitTable VmxExitTable{};
 
 	for (usize i = 0; i < VmExitReasonsCount; i++)
 	{
-		VmExitTable[i] = VmExitHandler::Default;
+		VmxExitTable[i] = VmxExitHandler::Default;
 	}
 
-	VmExitTable[VmxExitReason::Cpuid] = VmExitHandler::Cpuid;
-	VmExitTable[VmxExitReason::Xsetbv] = VmExitHandler::XSETBV;
-	VmExitTable[VmxExitReason::Wbinvd] = VmExitHandler::WBINVD;
-	VmExitTable[VmxExitReason::EptViolation] = VmExitHandler::EptViolation;
-	VmExitTable[VmxExitReason::Vmcall] = VmExitHandler::Vmcall;
-	VmExitTable[VmxExitReason::ExceptionOrNmi] = VmExitHandler::ExceptionOrNmi;
+	VmxExitTable[VmxExitReason::Cpuid] = VmxExitHandler::Cpuid;
+	VmxExitTable[VmxExitReason::Xsetbv] = VmxExitHandler::XSETBV;
+	VmxExitTable[VmxExitReason::Wbinvd] = VmxExitHandler::WBINVD;
+	VmxExitTable[VmxExitReason::EptViolation] = VmxExitHandler::EptViolation;
+	VmxExitTable[VmxExitReason::Vmcall] = VmxExitHandler::Vmcall;
+	VmxExitTable[VmxExitReason::ExceptionOrNmi] = VmxExitHandler::ExceptionOrNmi;
 
-	return VmExitTable;
+	return VmxExitTable;
 }
 
 static constinit VmxExitTable VmxExitHandlers = BuildVmxExitTable();
