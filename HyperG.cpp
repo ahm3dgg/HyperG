@@ -142,7 +142,9 @@ DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 
 	gSystemCr3 = AsmReadCr3();
 
-	if (!EptNewHook(Ntos::GetSystemRoutine(L"ZwQueryInformationProcess"), Hooks::HZwQueryInformationProcess))
+	if (!EptNewHook(
+		Ntos::GetSystemRoutine(L"ZwQueryInformationProcess"), 
+		Hooks::HookPreCall<Hooks::ZwQueryInformationProcess>(L"ZwQueryInformationProcess")))
 	{
 		return STATUS_UNSUCCESSFUL;
 	}

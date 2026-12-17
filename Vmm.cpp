@@ -30,7 +30,7 @@ struct VmxExitTable
 		return Handlers[static_cast<usize>(VmExitReason)];
 	}
 };
-
+ 
 static constexpr VmxExitTable BuildVmxExitTable()
 {
 	VmxExitTable VmExitTable{};
