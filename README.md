@@ -36,7 +36,7 @@ for example to add a custom vm-exit handler you will do
 	);
 ```
 
-for EPT Hooks you can do a pre-call, post-call or complete replacement
+for EPT Hooks you can do a pre-call, post-call or complete replacement, for instance this is a PreCall
 
 ```cpp
 	if (!EptNewHook(
