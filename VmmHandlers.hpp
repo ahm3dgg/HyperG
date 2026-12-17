@@ -2,7 +2,7 @@
 
 #include "Vmm.hpp"
 
-namespace VmxExitHandler
+namespace VmExitHandler
 {
 	bool EptViolation(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip);
 	bool Cpuid(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip);

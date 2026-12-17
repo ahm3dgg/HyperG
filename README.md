@@ -7,7 +7,7 @@ for example to add a custom vm-exit handler you will do
 
 ```cpp
 	VmmOverrideVmExitHandler(
-		VmxExitReason::MonitorTrapFlag,
+		VmExitReason::MonitorTrapFlag,
 		[](PVCPU VCpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip) -> bool
 		{
 			UNREFERENCED_PARAMETER(GuestContext);

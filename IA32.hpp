@@ -744,7 +744,7 @@ enum class InterruptVectorMask
 	VirtualizationException		= 1 << 19,
 };
 
-enum class VmxExitReason : u16 
+enum class VmExitReason : u16 
 {
 	ExceptionOrNmi = 0,
 	ExternalInterrupt = 1,

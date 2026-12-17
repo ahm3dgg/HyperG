@@ -28,7 +28,7 @@ DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 	Logger::LogAndPause("HyperG Loaded.\n");
 
 	VmmOverrideVmExitHandler(
-		VmxExitReason::EptViolation,
+		VmExitReason::EptViolation,
 		[](PVCPU VCpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip) -> bool
 		{
 			UNREFERENCED_PARAMETER(GuestContext);
@@ -76,7 +76,7 @@ DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 	);
 
 	VmmOverrideVmExitHandler(
-		VmxExitReason::MonitorTrapFlag,
+		VmExitReason::MonitorTrapFlag,
 		[](PVCPU VCpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip) -> bool
 		{
 			UNREFERENCED_PARAMETER(GuestContext);
@@ -105,7 +105,7 @@ DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 	);
 
 	VmmOverrideVmExitHandler(
-		VmxExitReason::ExceptionOrNmi,
+		VmExitReason::ExceptionOrNmi,
 		[](PVCPU VCpu, PGUEST_CONTEXT GuestContext, bool* AdvanceRip) -> bool
 		{
 			UNREFERENCED_PARAMETER(VCpu);

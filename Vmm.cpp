@@ -11,7 +11,7 @@
 
 constexpr u64 VmExitReasonsCount = 86;
 
-struct VmxExitTable
+struct VmExitTable
 {
 	TVmExitHandler Handlers[VmExitReasonsCount];
 
@@ -20,37 +20,37 @@ struct VmxExitTable
 		return Handlers[Index];
 	}
 
-	constexpr auto operator[](VmxExitReason VmExitReason) -> TVmExitHandler&
+	constexpr auto operator[](VmExitReason VmExitReason) -> TVmExitHandler&
 	{
 		return Handlers[static_cast<usize>(VmExitReason)];
 	}
 
-	constexpr auto operator[](VmxExitReason VmExitReason) const -> const TVmExitHandler&
+	constexpr auto operator[](VmExitReason VmExitReason) const -> const TVmExitHandler&
 	{
 		return Handlers[static_cast<usize>(VmExitReason)];
 	}
 };
  
-static constexpr VmxExitTable BuildVmxExitTable()
+static constexpr VmExitTable BuildVmExitTable()
 {
-	VmxExitTable VmxExitTable{};
+	VmExitTable VmExitTable{};
 
 	for (usize i = 0; i < VmExitReasonsCount; i++)
 	{
-		VmxExitTable[i] = VmxExitHandler::Default;
+		VmExitTable[i] = VmExitHandler::Default;
 	}
 
-	VmxExitTable[VmxExitReason::Cpuid] = VmxExitHandler::Cpuid;
-	VmxExitTable[VmxExitReason::Xsetbv] = VmxExitHandler::XSETBV;
-	VmxExitTable[VmxExitReason::Wbinvd] = VmxExitHandler::WBINVD;
-	VmxExitTable[VmxExitReason::EptViolation] = VmxExitHandler::EptViolation;
-	VmxExitTable[VmxExitReason::Vmcall] = VmxExitHandler::Vmcall;
-	VmxExitTable[VmxExitReason::ExceptionOrNmi] = VmxExitHandler::ExceptionOrNmi;
+	VmExitTable[VmExitReason::Cpuid] = VmExitHandler::Cpuid;
+	VmExitTable[VmExitReason::Xsetbv] = VmExitHandler::XSETBV;
+	VmExitTable[VmExitReason::Wbinvd] = VmExitHandler::WBINVD;
+	VmExitTable[VmExitReason::EptViolation] = VmExitHandler::EptViolation;
+	VmExitTable[VmExitReason::Vmcall] = VmExitHandler::Vmcall;
+	VmExitTable[VmExitReason::ExceptionOrNmi] = VmExitHandler::ExceptionOrNmi;
 
-	return VmxExitTable;
+	return VmExitTable;
 }
 
-static constinit VmxExitTable VmxExitHandlers = BuildVmxExitTable();
+static constinit VmExitTable VmExitHandlers = BuildVmExitTable();
 
 FORCEINLINE constexpr PHYSICAL_ADDRESS MaxPhysicalAddress() { PHYSICAL_ADDRESS pa = {}; pa.QuadPart = ~0ULL; return pa; };
 constexpr u64 VmmStackSize = 0x6000;
@@ -354,7 +354,7 @@ VmmGetVCPU(PVOID InitialRsp)
 bool
 VmmExitHandler(PVOID InitialRsp)
 {
-	auto vm_exit_reason = static_cast<VmxExitReason>(AsmVmRead(VmcsField::VmExitReason) & 0xFFFF);
+	auto vm_exit_reason = static_cast<VmExitReason>(AsmVmRead(VmcsField::VmExitReason) & 0xFFFF);
 
 	GUEST_CONTEXT guest_context =
 	{
@@ -366,7 +366,7 @@ VmmExitHandler(PVOID InitialRsp)
 	auto vcpu = VmmGetVCPU(InitialRsp);
 
 	bool advance_rip = true;
-	auto vm_continue = VmxExitHandlers[vm_exit_reason](vcpu, &guest_context, &advance_rip);
+	auto vm_continue = VmExitHandlers[vm_exit_reason](vcpu, &guest_context, &advance_rip);
 
 	if (advance_rip)
 	{
@@ -384,9 +384,9 @@ void VmmDisableVmx()
 	AsmWriteCr4(cr4.Value);
 }
 
-void VmmOverrideVmExitHandler(VmxExitReason VmExitReason, TVmExitHandler Handler)
+void VmmOverrideVmExitHandler(VmExitReason VmExitReason, TVmExitHandler Handler)
 {
-	VmxExitHandlers[VmExitReason] = Handler;
+	VmExitHandlers[VmExitReason] = Handler;
 }
 
 void VmmRegisterVmLaunchPreCallback(TVmLaunchPreCallback VmLaunchPreCallback)

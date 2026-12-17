@@ -67,7 +67,7 @@ using TVmExitHandler = bool(*)(PVCPU Vcpu, PGUEST_CONTEXT GuestContext, bool* Ad
 using TVmLaunchPreCallback = void(*)(PVCPU VCpu);
 
 void
-VmmOverrideVmExitHandler(VmxExitReason VmExitReason, TVmExitHandler Handler);
+VmmOverrideVmExitHandler(VmExitReason VmExitReason, TVmExitHandler Handler);
 
 void
 VmmRegisterVmLaunchPreCallback(TVmLaunchPreCallback VmLaunchPreCallback);
