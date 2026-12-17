@@ -149,6 +149,13 @@ DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 		return STATUS_UNSUCCESSFUL;
 	}
 
+	if (!EptNewHook(
+		Ntos::GetSystemRoutine(L"ExFreePoolWithTag"),
+		Hooks::HookPreCall<Hooks::ExFreePoolWithTag>(L"ExFreePoolWithTag")))
+	{
+		return STATUS_UNSUCCESSFUL;
+	}
+
 	VmmRegisterVmLaunchPreCallback(
 		[](PVCPU vcpu) -> void
 		{

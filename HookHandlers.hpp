@@ -68,4 +68,11 @@ namespace Hooks
 		ULONG            ProcessInformationLength,
 		PULONG           ReturnLength
 	);
+
+
+	VOID 
+	ExFreePoolWithTag(
+		PVOID P,
+		ULONG Tag
+	);
 }
