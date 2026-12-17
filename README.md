@@ -47,6 +47,18 @@ for EPT Hooks you can do a pre-call, post-call or complete replacement, for inst
 	}
 ```
 
+want to alter an argument ? attach a reference to it !
+
+```cpp
+	NTSTATUS Hooks::PsSetCreateProcessNotifyRoutineEx(
+	   PCREATE_PROCESS_NOTIFY_ROUTINE_EX& NotifyRoutine,
+	   BOOLEAN                           Remove)
+	{
+		NotifyRoutine = FakeNotifyRoutine;
+		return STATUS_SUCCESS;
+	}
+```
+
 The Motivation for this project came when I decided to build a Time Trave Debugger but on an entire System-Level,
 I for sure haven't reached that yet, but I am building the base for it.
 

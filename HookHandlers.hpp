@@ -73,7 +73,6 @@ namespace Hooks
 		PULONG           ReturnLength
 	);
 
-
 	VOID 
 	ExFreePoolWithTag(
 		PVOID P,
