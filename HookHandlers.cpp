@@ -4,26 +4,39 @@
 #include "Logger.hpp"
 #include "Utils.hpp"
 
-NTSTATUS
+void
 Hooks::ZwQueryInformationProcess(
+	const NTSTATUS& NtStatus,
 	HANDLE ProcessHandle,
 	PROCESSINFOCLASS ProcessInformationClass,
 	PVOID ProcessInformation,
 	ULONG ProcessInformationLength,
 	PULONG ReturnLength)
 {
-	Logger::Log("ZwQueryInformationProcess(%llx, %llx, %p, %lx, %p)\n",
+	Logger::Log("ZwQueryInformationProcess(%llx, %llx, %p, %lx, %p) = %lx\n",
 		ProcessHandle,
 		ProcessInformationClass,
 		ProcessInformation,
 		ProcessInformationLength,
-		ReturnLength
+		ReturnLength,
+		NtStatus
 	);
-
-	return STATUS_SUCCESS;
 }
 
-VOID Hooks::ExFreePoolWithTag(PVOID P, ULONG Tag)
+VOID
+FakeNotifyRoutine(
+	_Inout_ PEPROCESS Process,
+	_In_ HANDLE ProcessId,
+	_Inout_opt_ PPS_CREATE_NOTIFY_INFO CreateInfo)
 {
-	Logger::Log("Freeing %p | Tag: %c%c%c%c\n", P, Tag & 0xff, (Tag >> 8) & 0xff, (Tag >> 16) & 0xff, (Tag >> 24) & 0xff);
+	if (CreateInfo)
+		Logger::Log("Process Created %wZ\n", CreateInfo->ImageFileName);
+}
+
+void Hooks::PsSetCreateProcessNotifyRoutineEx(PCREATE_PROCESS_NOTIFY_ROUTINE_EX& NotifyRoutine, BOOLEAN Remove)
+{
+	if (!Remove)
+	{
+		NotifyRoutine = FakeNotifyRoutine;
+	}
 }

@@ -6,8 +6,8 @@
 #include "AsmRoutines.hpp"
 
 #include "Ept.hpp"
-#include "EptHooks.hpp"
 #include "HookHandlers.hpp"
+#include "EptHooks.hpp"
 
 VOID
 DriverUnload(PDRIVER_OBJECT DriverObject)
@@ -141,23 +141,33 @@ DriverEntry(PDRIVER_OBJECT DriverObject, PUNICODE_STRING RegistryPath)
 	);
 
 	gSystemCr3 = AsmReadCr3();
-
-	if (!EptNewHook(
-		Ntos::GetSystemRoutine(L"ZwQueryInformationProcess"), 
-		Hooks::HookPreCall<Hooks::ZwQueryInformationProcess>(L"ZwQueryInformationProcess")))
+	
+	// This is just provided as an example
 	{
-		return STATUS_UNSUCCESSFUL;
-	}
-
-	VmmRegisterVmLaunchPreCallback(
-		[](PVCPU vcpu) -> void
+		if (!EptNewHook(
+			Ntos::GetSystemRoutine(L"ZwQueryInformationProcess"),
+			EptHook::PostCall<ZwQueryInformationProcess, Hooks::ZwQueryInformationProcess, L"ZwQueryInformationProcess">()))
 		{
-			AsmVmWrite(VmcsField::ExceptionBitmap, 
-				static_cast<usize>(InterruptVectorMask::BreakpointException));
-
-			EptApplyHooks(vcpu);
+			return STATUS_UNSUCCESSFUL;
 		}
-	);
+
+		if (!EptNewHook(
+			Ntos::GetSystemRoutine(L"PsSetCreateProcessNotifyRoutineEx"),
+			EptHook::PreCall<PsSetCreateProcessNotifyRoutineEx, Hooks::PsSetCreateProcessNotifyRoutineEx, L"PsSetCreateProcessNotifyRoutineEx">()))
+		{
+			return STATUS_UNSUCCESSFUL;
+		}
+
+		VmmRegisterVmLaunchPreCallback(
+			[](PVCPU vcpu) -> void
+			{
+				AsmVmWrite(VmcsField::ExceptionBitmap,
+					static_cast<usize>(InterruptVectorMask::BreakpointException));
+
+				EptApplyHooks(vcpu);
+			}
+		);
+	}
 
 	Parallel::Distribute(VmStart, nullptr);
 

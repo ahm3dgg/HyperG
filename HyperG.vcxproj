@@ -119,8 +119,11 @@
   <ItemGroup>
     <ClInclude Include="Ept.hpp" />
     <ClInclude Include="HookHandlers.hpp" />
+    <ClInclude Include="HookGen.hpp" />
     <ClInclude Include="Mtrrs.hpp" />
-    <ClInclude Include="ntos.hpp" />
+    <ClInclude Include="NtAtomic.hpp" />
+    <ClInclude Include="Ntos.hpp" />
+    <ClInclude Include="ThreadGuard.hpp" />
     <ClInclude Include="Utils.hpp" />
     <ClInclude Include="AsmRoutines.hpp" />
     <ClInclude Include="EptHooks.hpp" />

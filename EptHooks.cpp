@@ -159,3 +159,9 @@ EptApplyHooks(PVCPU VCpu)
 	INV_EPT_DESCRIPTOR invept_desc = {};
 	AsmInvept(InvEptType::GlobalInvalidation, &invept_desc);
 }
+
+void* EptHookGetOriginal(PVOID Target)
+{
+	auto entry = EptGetHookEntryByAddress(Target);
+	return entry->Original;
+}
