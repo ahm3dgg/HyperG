@@ -36,31 +36,18 @@ for example to add a custom vm-exit handler you will do
 	);
 ```
 
-for EPT Hooks you can do a pre-call, post-call or complete replacement, for instance this is a PreCall
+for EPT Hooks you can do a pre-call, post-call or complete replacement, for instance this is a PostCall
 
 ```cpp
 	if (!EptNewHook(
-		Ntos::GetSystemRoutine(L"ZwQueryInformationProcess"), 
-		Hooks::HookPreCall<Hooks::ZwQueryInformationProcess>(L"ZwQueryInformationProcess")))
+		Ntos::GetSystemRoutine(L"ZwQueryInformationProcess"),
+		EptHook::PostCall<ZwQueryInformationProcess, Hooks::ZwQueryInformationProcess, L"ZwQueryInformationProcess">()))
 	{
 		return STATUS_UNSUCCESSFUL;
 	}
 ```
 
-By default hooks will return the original function return value,
-but want to alter an argument and alter the function return value ? attach references and use `Hooks::PostResult` !
-
-```cpp
-	NTSTATUS Hooks::PsSetCreateProcessNotifyRoutineEx(
-	   NTSTATUS&						  NtStatus,
-	   PCREATE_PROCESS_NOTIFY_ROUTINE_EX& NotifyRoutine,
-	   BOOLEAN                            Remove)
-	{
-		NotifyRoutine = FakeNotifyRoutine;
-		NtStatus = STATUS_SUCCESS;
-		return NtStatus;		// just required to match the function prototype.
-	}
-```
+check out the first comment in `HookGen.hpp`
 
 The Motivation for this project came when I decided to build a Time Trave Debugger but on an entire System-Level,
 I for sure haven't reached that yet, but I am building the base for it.
