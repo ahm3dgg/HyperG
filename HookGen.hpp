@@ -1,6 +1,7 @@
 /// Real Talk here, this file was written by Claude Sonnet 5.5
 /// Because there is no way I could have sit down and written This by my self.
 /// I basically told Claude how I wanted the api look, and it rolled this Modern C++ Pro Max Code
+/// though the code is still reviewed and edited a bit by me as well
 /// 
 /// Important part here is the following, the handler prototype is what defines How the function will be generated
 /// 
